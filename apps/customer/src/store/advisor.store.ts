@@ -58,6 +58,7 @@ interface AdvisorState {
 const EVALUATE_DEBOUNCE_MS = 300;
 let evaluateTimer: ReturnType<typeof setTimeout> | undefined;
 let evaluateSeq = 0;
+let catalogSeq = 0;
 
 /** Merges a suggested `configPatch` into the (possibly nested) target config. */
 function mergePatch(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
@@ -109,9 +110,11 @@ export const useAdvisorStore = create<AdvisorState>()(
     selectedOrderId: null,
 
     loadCatalog: async (locationType, applyPreset = true) => {
-      set({ isLoadingCatalog: true, locationType });
+      const request = ++catalogSeq;
+      set({ isLoadingCatalog: true, evaluateError: null });
       try {
         const catalog = await api.catalogSchemas(locationType ?? undefined);
+        if (request !== catalogSeq) return;
         const selected: Partial<Record<ServiceKey, ServiceSelection>> = applyPreset
           ? {}
           : get().selected;
@@ -126,9 +129,10 @@ export const useAdvisorStore = create<AdvisorState>()(
             };
           }
         }
-        set({ catalog, selected, sliderBps: applyPreset ? 0 : get().sliderBps, isLoadingCatalog: false });
+        set({ catalog, locationType, selected, sliderBps: applyPreset ? 0 : get().sliderBps, isLoadingCatalog: false });
         scheduleEvaluate();
       } catch (error) {
+        if (request !== catalogSeq) return;
         set({
           isLoadingCatalog: false,
           evaluateError: error instanceof Error ? error.message : 'خطا در دریافت کاتالوگ.',
@@ -269,12 +273,14 @@ export const useAdvisorStore = create<AdvisorState>()(
     },
 
     reset: () => {
+      catalogSeq++;
       if (evaluateTimer) clearTimeout(evaluateTimer);
       evaluateTimer = undefined;
       evaluateSeq++;
       set({
         locationType: null,
         catalog: null,
+        isLoadingCatalog: false,
         selected: {},
         buildingContext: {},
         urgency: 'SCHEDULED',

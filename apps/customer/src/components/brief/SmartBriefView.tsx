@@ -13,13 +13,12 @@ import {
   formatToman,
   PROPERTY_TYPE_LABELS_FA,
   toPersianDigits,
-  type CityDto,
-  type CustomerPropertyView,
   type ManagedInvoice,
   type UrgencyLevel,
 } from '@homental/shared';
 import { useAdvisorStore } from '@/store/advisor.store';
 import { useAuthStore } from '@/store/auth.store';
+import { useSavedLocations } from '@/lib/use-saved-locations';
 
 function matchesDisplayedInvoice(displayed: ManagedInvoice, frozen: ManagedInvoice) {
   if (displayed.total !== frozen.total || displayed.buckets.length !== frozen.buckets.length) return false;
@@ -142,8 +141,6 @@ function BargainingControl() {
   const sliderBps = useAdvisorStore((s) => s.sliderBps);
   const setSliderBps = useAdvisorStore((s) => s.setSliderBps);
   const isEvaluating = useAdvisorStore((s) => s.isEvaluating);
-  const error = useAdvisorStore((s) => s.evaluateError);
-  const evaluate = useAdvisorStore((s) => s.evaluate);
   const slider = price?.slider;
   if (!slider) return null;
 
@@ -191,12 +188,6 @@ function BargainingControl() {
         </p>
         {isEvaluating ? <p className="text-xs text-slate-500">در حال به‌روزرسانی پیش‌فاکتور…</p> : null}
       </div>
-      {error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700">
-          <p>{error}</p>
-          <button type="button" className="font-extrabold" onClick={() => void evaluate()}>تلاش دوباره</button>
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -215,37 +206,25 @@ function OrderBridge() {
   const selectedOrderId = useAdvisorStore((s) => s.selectedOrderId);
   const setSelectedOrderId = useAdvisorStore((s) => s.setSelectedOrderId);
   const [authOpen, setAuthOpen] = useState(false);
-  const [cities, setCities] = useState<CityDto[]>([]);
-  const [cityId, setCityId] = useState<string>('');
-  const [savedProperties, setSavedProperties] = useState<CustomerPropertyView[]>([]);
-  const [selectedPropertyId, setSelectedPropertyId] = useState<string>('');
-  const [coords, setCoords] = useState({ lat: 36.2972, lng: 59.6067 });
-  const [address, setAddress] = useState({ titleFa: 'محل نصب', fullAddressFa: '' });
+  const [defaultCityId, setDefaultCityId] = useState('');
+  const { properties: savedProperties, selectedProperty, selectLocation } = useSavedLocations();
+  const selectedPropertyId = selectedProperty?.id;
+  const cityId = selectedProperty?.cityId ?? defaultCityId;
+  const [editedAddress, setEditedAddress] = useState<{ propertyId?: string; text: string } | null>(null);
+  const address = editedAddress && editedAddress.propertyId === selectedPropertyId
+    ? editedAddress.text : selectedProperty?.address ?? '';
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draftOrderId, setDraftOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!accessToken) return;
-    if (cities.length === 0) {
-      api.cities().then((rows) => {
-        setCities(rows);
-        setCityId((prev) => prev || rows.find((row) => row.slug === 'mashhad')?.id || rows[0]?.id || '');
-      }).catch(() => setError('دریافت شهرها ناموفق بود.'));
-    }
-    if (user?.role === 'CUSTOMER') {
-      api.properties().then(setSavedProperties).catch(() => undefined);
-    }
-  }, [accessToken, user?.role, cities.length]);
-
-  const selectSavedProperty = (propertyId: string) => {
-    setSelectedPropertyId(propertyId);
-    const prop = savedProperties.find((item) => item.id === propertyId);
-    if (!prop) return;
-    setAddress({ titleFa: prop.title, fullAddressFa: prop.address });
-    setCoords({ lat: Number(prop.lat), lng: Number(prop.lng) });
-    if (prop.cityId) setCityId(prop.cityId);
-  };
+    let current = true;
+    void api.cities().then((rows) => {
+      if (current) setDefaultCityId(rows.find((row) => row.slug === 'mashhad')?.id ?? rows[0]?.id ?? '');
+    }).catch(() => { if (current) setError('دریافت شهرها ناموفق بود.'); });
+    return () => { current = false; };
+  }, [accessToken]);
 
   const quoteReady = !isEvaluating && !evaluateError && pricing !== null &&
     (pricing.slider?.sliderBps ?? 0) === sliderBps;
@@ -257,11 +236,11 @@ function OrderBridge() {
     try {
       const created = await api.createAddress({
         cityId,
-        titleFa: address.titleFa,
+        titleFa: selectedProperty?.title ?? 'محل نصب',
         locationType: locationType ?? 'APARTMENT',
-        fullAddressFa: address.fullAddressFa,
-        lat: coords.lat,
-        lng: coords.lng,
+        fullAddressFa: address,
+        lat: selectedProperty?.lat ?? 36.2972,
+        lng: selectedProperty?.lng ?? 59.6067,
         isDefault: true,
       });
       const items = Object.entries(selected).flatMap(([serviceKey, selection]) =>
@@ -341,13 +320,14 @@ function OrderBridge() {
       </h2>
       {savedProperties.length > 0 ? (
         <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+          <label htmlFor="order-property" className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
             <Building2 size={14} className="text-primary-700" />
             انتخاب از املاک ذخیره‌شده (اختیاری):
           </label>
           <select
-            value={selectedPropertyId}
-            onChange={(event) => selectSavedProperty(event.target.value)}
+            id="order-property"
+            value={selectedPropertyId ?? ''}
+            onChange={(event) => selectLocation(event.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-primary-400 focus:outline-none"
           >
             <option value="">ورود دستی نشانی جدید</option>
@@ -360,15 +340,15 @@ function OrderBridge() {
         </div>
       ) : null}
       <input
-        value={address.fullAddressFa}
-        onChange={(event) => setAddress({ ...address, fullAddressFa: event.target.value })}
+        value={address}
+        onChange={(event) => setEditedAddress({ propertyId: selectedPropertyId, text: event.target.value })}
         placeholder="نشانی کامل محل نصب (مثلاً: بلوار وکیل‌آباد، پلاک ۱۲، واحد ۳)"
         className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary-400 focus:outline-none"
       />
       <button
         type="button"
         onClick={submit}
-        disabled={busy || !quoteReady || !cityId || address.fullAddressFa.trim().length < 10}
+        disabled={busy || !quoteReady || !cityId || address.trim().length < 10}
         className="btn-primary w-full"
       >
         {busy ? <Loader2 size={16} className="animate-spin" /> : 'ثبت پرونده امنیتی و اعزام کارشناس'}
@@ -379,13 +359,14 @@ function OrderBridge() {
 }
 
 export function SmartBriefView() {
+  const customerId = useAuthStore((s) => s.user?.id);
   return (
     <div className="space-y-5">
       <Scorecard />
       <UrgencySelector />
       <BargainingControl />
       <PricingBreakdown />
-      <OrderBridge />
+      <OrderBridge key={customerId ?? 'guest'} />
     </div>
   );
 }

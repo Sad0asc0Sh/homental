@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { PillarsShowcase, LOCATION_OPTIONS } from '@/components/catalog/catalog-parts';
 import { AdvisoryBanner } from '@/components/advisor/AdvisoryBanner';
@@ -54,34 +53,23 @@ function BuildingContextBar() {
 }
 
 export default function ConfigurePage() {
-  const router = useRouter();
   const catalog = useAdvisorStore((s) => s.catalog);
   const locationType = useAdvisorStore((s) => s.locationType);
   const selected = useAdvisorStore((s) => s.selected);
   const toggleService = useAdvisorStore((s) => s.toggleService);
-  const evaluate = useAdvisorStore((s) => s.evaluate);
+  const isLoadingCatalog = useAdvisorStore((s) => s.isLoadingCatalog);
+  const submitted = useAdvisorStore((s) => Boolean(s.selectedOrderId));
   const isEvaluating = useAdvisorStore((s) => s.isEvaluating);
   const evaluateError = useAdvisorStore((s) => s.evaluateError);
   const loadCatalog = useAdvisorStore((s) => s.loadCatalog);
 
-  // ROOT FIX: this page must load the catalog itself — arriving here directly
-  // (fresh F5, shared link, or expert-mode Path 2) starts with an empty store,
-  // and nothing else fetches it, which left the page on an eternal skeleton.
   useEffect(() => {
-    if (!catalog) {
-      void loadCatalog(locationType, false).then(() => {
-        if (useAdvisorStore.getState().locationType) void evaluate();
-      });
-    } else if (locationType) {
-      void evaluate();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const draft = useAdvisorStore.getState();
+    if (!draft.catalog) void draft.loadCatalog(draft.locationType, false);
+    else if (draft.locationType) void draft.evaluate();
   }, []);
 
-  const enabledCount = enabledServiceKeys({
-    selected,
-  } as never).length;
-  const bundlePercent = enabledCount >= 3 ? 10 : enabledCount === 2 ? 6 : 0;
+  const chosen = catalog?.pillars.flatMap((p) => p.services).filter((s) => selected[s.key]?.enabled) ?? [];
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-56 pt-6 md:pb-40">
@@ -96,18 +84,30 @@ export default function ConfigurePage() {
       </header>
 
       <div className="mb-6 space-y-4">
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <label htmlFor="advisor-location" className="text-sm font-bold">برای چه مکانی طراحی می‌کنید؟</label>
+          <select id="advisor-location" value={locationType ?? ''} disabled={!catalog || isLoadingCatalog}
+            onChange={(event) => void loadCatalog(event.target.value as LocationType, enabledServiceKeys(useAdvisorStore.getState()).length === 0)}
+            className="min-h-11 rounded-xl border border-slate-200 bg-surface px-3 text-sm">
+            <option value="" disabled>انتخاب نوع مکان</option>
+            {LOCATION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value} disabled={chosen.some((s) => !s.supportedLocationTypes.includes(option.value))}>
+                {option.labelFa}
+              </option>
+            ))}
+          </select>
+          {submitted && <button type="button" className="btn-ghost" onClick={() => {
+            useAdvisorStore.getState().reset();
+            void loadCatalog(null, false);
+          }}>شروع طراحی جدید</button>}
+        </div>
         {evaluateError ? (
           <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-4 text-sm font-bold leading-6 text-red-600">
             {evaluateError}
-            <span className="mt-2 block font-normal text-slate-600">
-              در محیط توسعه، بک‌اند باید روی پورت ۳۰۰۰ اجرا شود و مبدأ صفحه
-              (localhost:3001 یا 127.0.0.1:3001) در CORS_ORIGINS مجاز باشد.
-            </span>
             <button
               type="button"
               onClick={() => {
-                void evaluate();
-                if (!catalog) void useAdvisorStore.getState().loadCatalog(locationType, false);
+                void loadCatalog(locationType, false);
               }}
               className="btn-primary mt-3"
             >
@@ -119,7 +119,7 @@ export default function ConfigurePage() {
         <PillarsShowcase
           catalog={catalog}
           selected={selected}
-          onToggle={(key) => toggleService(key as never)}
+          onToggle={toggleService}
         />
       </div>
 
@@ -131,21 +131,6 @@ export default function ConfigurePage() {
       <h2 className="mb-3 text-lg font-extrabold text-slate-800">پیشنهادهای هوشمند هومنتال</h2>
       <div className="mb-4">
         <AdvisoryBanner />
-      </div>
-
-      <div className="pb-6">
-        {bundlePercent > 0 ? (
-          <p className="mb-3 rounded-xl bg-emerald-50 p-3 text-center text-xs font-bold text-emerald-700">
-            🎉 تخفیف پکیج امنیتی {toPersianDigits(bundlePercent)}٪ برای {toPersianDigits(enabledCount)} سرویس فعال
-          </p>
-        ) : (
-          <p className="mb-3 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
-            با افزودن سرویس دوم، تخفیف پکیج ۶٪ و با ۳ سرویس، ۱۰٪ فعال می‌شود.
-          </p>
-        )}
-        <button type="button" onClick={() => router.push('/brief')} className="btn-primary hidden w-full">
-          ادامه
-        </button>
       </div>
 
       <StickyLiveBar ctaHref="/brief" />

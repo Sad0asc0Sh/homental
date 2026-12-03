@@ -1,53 +1,56 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import '../../../../packages/shared/styles/shell.css';
 
-:root {
-  color-scheme: light;
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
+div:has(> select:focus-visible) { outline: 3px solid rgb(var(--link)); outline-offset: 3px; }
+
+.advisor-hero {
+  position: relative;
+  background: linear-gradient(106deg, #3396FF -4%, #195892 30%, #103456 55%, #0B1F3A 78%);
 }
-
-html,
-body,
-a,
-button {
-  -webkit-tap-highlight-color: transparent;
+.advisor-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 48% 0 0;
+  background: radial-gradient(circle, rgb(237 246 255 / .29) 1px, transparent 1.5px) 0 0 / 13px 13px;
+  mask-image: linear-gradient(90deg, black, transparent);
 }
-
-body {
-  @apply bg-slate-50 text-slate-800 antialiased;
-  font-feature-settings: 'ss01';
-  overscroll-behavior-y: contain;
+/* An optical lens in profile, cropped into the artwork side of the RTL card. */
+.advisor-optic {
+  position: absolute;
+  top: 52%;
+  left: 21%;
+  width: clamp(12rem, 27vw, 17rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(-24deg) scaleX(.94);
+  border: 2px solid #87bee4;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#263e59 0deg 1deg, #11263d 1deg 2deg);
+  box-shadow: -7px 6px 0 #192f4b, -14px 11px 0 #102940, -23px 19px 32px #0b213a88, inset 0 0 0 4px #adcce1;
 }
-
-/* Persian-friendly number rendering */
-.tabular-fa {
-  font-variant-numeric: tabular-nums;
+.advisor-optic::before, .advisor-optic::after, .advisor-optic span {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
 }
-
-.safe-pt {
-  padding-top: env(safe-area-inset-top);
+.advisor-optic::before {
+  inset: 9%;
+  background: conic-gradient(from 30deg, #0d243b, #658eac, #172d45 44%, #5c809d 67%, #142c42);
+  box-shadow: 0 0 0 2px #07182b, inset 0 0 0 3px #94bbd088;
 }
-
-.safe-pb {
-  padding-bottom: env(safe-area-inset-bottom);
+.advisor-optic::after {
+  inset: 18%;
+  background: radial-gradient(ellipse at 35% 21%, #d8f3ffbb, transparent 13%),
+    radial-gradient(ellipse at 72% 78%, #477edc99, transparent 22%),
+    radial-gradient(ellipse at 54% 52%, #061729 22%, #174465 30%, #133248 45%, #335370 54%, #081a30 68%, #345770);
+  box-shadow: 0 0 0 3px #0a213c, inset 0 3px 6px #8ab9d4;
 }
-
-.safe-bottom-nav-offset {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+.advisor-optic span {
+  inset: 2% 47% auto;
+  height: 3%;
+  border-radius: 2px;
+  background: #FFCB30;
 }
-
-.card {
-  @apply rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-100;
-}
-
-.chip {
-  @apply inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm transition-colors;
-}
-
-.btn-primary {
-  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary-900 px-5 py-3 font-bold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60;
-}
-
-.btn-ghost {
-  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:border-primary-300 hover:text-primary-700;
+@media (max-width: 639px) {
+  .advisor-hero { background: linear-gradient(100deg, #3396FF -32%, #164672 28%, #0B1F3A 55%); }
+  .advisor-optic { left: 2%; width: 46%; }
 }

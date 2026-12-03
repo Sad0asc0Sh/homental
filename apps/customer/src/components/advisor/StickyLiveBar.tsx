@@ -54,7 +54,7 @@ function ReadinessRing({ readiness, size = 64 }: { readiness: ReadinessScore | n
 function PillarDrawer({ onClose }: { onClose: () => void }) {
   const readiness = useAdvisorStore((s) => s.readiness);
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-slate-900/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end bg-slate-900/40" onClick={onClose}>
       <div
         className="w-full rounded-t-3xl bg-white p-5 pb-8 shadow-sticky"
         onClick={(event) => event.stopPropagation()}
@@ -105,8 +105,8 @@ export function StickyLiveBar({ ctaHref }: { ctaHref: string }) {
   return (
     <>
       {drawerOpen ? <PillarDrawer onClose={() => setDrawerOpen(false)} /> : null}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-100 bg-white/95 px-4 py-3 shadow-sticky backdrop-blur md:bottom-0">
-        <div className="mx-auto flex max-w-3xl items-center gap-4">
+      <div className="fixed inset-x-0 bottom-[var(--nav-clearance)] z-30 border-t border-slate-100 bg-white/95 px-3 py-2 shadow-sticky backdrop-blur md:bottom-0">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 sm:gap-4">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -145,7 +145,7 @@ export function StickyLiveBar({ ctaHref }: { ctaHref: string }) {
           </div>
 
           <Link href={ctaHref} className="btn-primary shrink-0 text-sm">
-            مشاهده کارنامه امنیتی و ادامه
+            {ctaHref === '/brief' ? 'مشاهده کارنامه' : 'ویرایش طراحی'}
           </Link>
         </div>
       </div>

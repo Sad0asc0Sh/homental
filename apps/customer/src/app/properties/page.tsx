@@ -13,7 +13,6 @@ import {
   MapPin,
   Plus,
   RefreshCw,
-  Scan,
   Upload,
   X,
 } from 'lucide-react';
@@ -106,13 +105,6 @@ export default function PropertiesPage() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaSuccess, setMediaSuccess] = useState<string | null>(null);
-
-  const [scannerSupported, setScannerSupported] = useState(false);
-  const [scanNotice, setScanNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    setScannerSupported(deviceBridge.spaceScanner.supported);
-  }, []);
 
   const reload = useCallback(() => {
     if (!accessToken || user?.role !== 'CUSTOMER') return;
@@ -291,17 +283,6 @@ export default function PropertiesPage() {
     }
   };
 
-  const triggerFutureSpaceScan = async () => {
-    const result = await deviceBridge.spaceScanner.startScan();
-    if (!result.supported) {
-      setScanNotice(
-        'اسکن سه‌بعدی فضا به‌زودی در نسخه بومی اندروید هومنتال فعال می‌شود. فعلاً می‌توانید تصویر یا ویدئوی بازدید محل را ثبت کنید.',
-      );
-      return;
-    }
-    setScanNotice('اسکن سه‌بعدی با موفقیت انجام شد.');
-  };
-
   if (!hasHydrated) {
     return (
       <main className="mx-auto max-w-3xl px-4 pt-10">
@@ -354,42 +335,6 @@ export default function PropertiesPage() {
           </button>
         </div>
       </header>
-
-      {/* Future-ready 3D space scan hook wired to @homental/device-bridge */}
-      <section className="card flex flex-wrap items-center justify-between gap-3 border border-primary-100 bg-primary-50/50">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-900 text-white">
-            <Scan size={20} />
-          </span>
-          <div>
-            <p className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-primary-950">
-              اسکن هوشمند سه‌بعدی فضا
-              {!scannerSupported ? (
-                <span className="chip bg-amber-100 !py-0.5 text-[11px] font-bold text-amber-800">
-                  اسکن سه‌بعدی فضا (به‌زودی در اپ اندروید)
-                </span>
-              ) : null}
-            </p>
-            <p className="text-xs text-slate-600">
-              مستندات تصویری و ابعاد ثبت‌شده، مستقیماً در اختیار کارشناس اعزامی قرار می‌گیرد.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => void triggerFutureSpaceScan()}
-          className="btn-ghost !px-3 !py-2 text-xs"
-        >
-          <Box size={14} />
-          {scannerSupported ? 'شروع اسکن سه‌بعدی' : 'وضعیت اسکنر'}
-        </button>
-      </section>
-
-      {scanNotice ? (
-        <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800">
-          {scanNotice}
-        </p>
-      ) : null}
 
       {error ? (
         <p role="alert" className="card text-sm font-bold text-red-600">
@@ -671,16 +616,12 @@ export default function PropertiesPage() {
                     <Camera size={12} />
                     {toPersianDigits(prop.mediaCount)} مستندات ثبت‌شده
                   </span>
-                  <span
-                    className={`chip !py-0.5 text-[11px] font-bold ${
-                      prop.hasReady3dModel
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    <Box size={12} />
-                    {prop.hasReady3dModel ? 'مدل سه‌بعدی آماده' : 'در انتظار اسکن سه‌بعدی'}
-                  </span>
+                  {prop.hasReady3dModel ? (
+                    <span className="chip bg-primary-50 !py-0.5 text-[11px] font-bold text-primary-700">
+                      <Box size={12} />
+                      مدل سه‌بعدی ثبت‌شده
+                    </span>
+                  ) : null}
                 </div>
                 <button
                   type="button"

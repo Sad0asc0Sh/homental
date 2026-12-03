@@ -47,6 +47,7 @@ COPY --chown=homental:homental package.json tsconfig.base.json ./
 COPY --chown=homental:homental apps/api/package.json apps/api/tsconfig.json ./apps/api/
 COPY --from=builder --chown=homental:homental /app/apps/api/dist ./apps/api/dist
 COPY --chown=homental:homental apps/api/prisma ./apps/api/prisma
+COPY --chown=homental:homental apps/api/scripts ./apps/api/scripts
 
 WORKDIR /app/apps/api
 USER homental

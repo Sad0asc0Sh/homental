@@ -4,4 +4,5 @@ export * from './properties.types';
 export * from './roles';
 export * from './order-states';
 export * from './format';
+export * from './offline';
 export * from './icons';

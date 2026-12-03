@@ -60,9 +60,9 @@ const MANAGED_PRICING_VERSION = 2;
 
 function PackageNet({ amount }: { amount: string | null }) {
   return amount !== null ? (
-    <div className="flex flex-wrap justify-between gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gold px-4 py-3 text-sm font-bold text-ink">
       <span>دریافتی تضمین‌شده بسته اجرا</span>
-      <span className="tabular-fa">{formatToman(amount, 'full')}</span>
+      <span className="tabular-fa text-base font-black">{formatToman(amount, 'full')}</span>
     </div>
   ) : null;
 }
@@ -96,7 +96,7 @@ function CountdownBar({
       <div className="h-1.5 rounded-full bg-slate-200">
         <div
           className={`h-1.5 rounded-full transition-all duration-500 ${
-            seconds <= 10 ? 'bg-red-500' : seconds <= 20 ? 'bg-amber-500' : 'bg-emerald-500'
+            seconds <= 10 ? 'bg-red-500' : seconds <= 20 ? 'bg-gold' : 'bg-primary'
           }`}
           style={{ width: `${percent}%` }}
         />
@@ -498,6 +498,7 @@ export default function TechnicianPage() {
                 isOnline ? 'bg-emerald-500' : 'bg-slate-300'
               } disabled:opacity-60`}
               aria-label={isOnline ? 'آفلاین شدن' : 'آنلاین شدن'}
+              aria-pressed={isOnline}
             >
               <span
                 className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all ${
@@ -577,13 +578,13 @@ export default function TechnicianPage() {
       {offers.length > 0 ? (
         <section className="space-y-3">
           <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-800">
-            <Radio size={18} className="animate-pulse text-emerald-500" />
+            <Radio size={18} className="animate-pulse text-primary-700" />
             پیشنهادهای زنده ({toPersianDigits(offers.length)})
           </h2>
           {offers.map((offer) => (
             <div
               key={offer.offerId}
-              className="rounded-2xl border-2 border-emerald-400 bg-white p-4 shadow-card"
+              className="card space-y-3 border-2 border-primary"
             >
               <div className="mb-2 flex items-center justify-between">
                 <p className="flex items-center gap-2 font-extrabold text-slate-800">
@@ -597,7 +598,7 @@ export default function TechnicianPage() {
                     </span>
                   )}
                 </p>
-                <button type="button" disabled={offerBusyId !== null} onClick={() => void declineOffer(offer)} aria-label="رد کردن">
+                <button type="button" className="grid h-11 w-11 place-items-center rounded-full hover:bg-slate-50" disabled={offerBusyId !== null} onClick={() => void declineOffer(offer)} aria-label="رد کردن">
                   <X size={16} className="text-slate-400" />
                 </button>
               </div>
@@ -614,7 +615,7 @@ export default function TechnicianPage() {
                   type="button"
                   disabled={offerBusyId !== null}
                   onClick={() => void acceptOffer(offer)}
-                  className="rounded-xl bg-emerald-600 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-700"
+                  className="btn-primary"
                 >
                   {offerBusyId === offer.offerId ? 'در حال بررسی…' : 'پذیرش سفارش'}
                 </button>
@@ -622,7 +623,7 @@ export default function TechnicianPage() {
                   type="button"
                   disabled={offerBusyId !== null}
                   onClick={() => void declineOffer(offer)}
-                  className="rounded-xl border border-slate-200 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                  className="btn-ghost"
                 >
                   رد کردن
                 </button>

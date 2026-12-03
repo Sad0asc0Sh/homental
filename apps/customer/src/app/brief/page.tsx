@@ -10,38 +10,28 @@ import { useAdvisorStore } from '@/store/advisor.store';
 import type { LocationType } from '@homental/shared';
 
 export default function BriefPage() {
-  const catalog = useAdvisorStore((s) => s.catalog);
   const locationType = useAdvisorStore((s) => s.locationType);
   const selected = useAdvisorStore((s) => s.selected);
   const readiness = useAdvisorStore((s) => s.readiness);
-  const loadCatalog = useAdvisorStore((s) => s.loadCatalog);
-  const evaluate = useAdvisorStore((s) => s.evaluate);
-  const [bootstrapLoading, setBootstrapLoading] = useState(false);
+  const error = useAdvisorStore((s) => s.evaluateError);
+  const [pickedLocation, setPickedLocation] = useState<LocationType | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const targetLocation = pickedLocation ?? locationType;
 
-  // ROOT FIX (same class as /configure): arriving here directly (F5, shared
-  // link) starts with an empty store — this page must bootstrap itself.
   useEffect(() => {
-    if (!catalog) {
-      setBootstrapLoading(true);
-      void loadCatalog(locationType, false).then(() => {
-        if (useAdvisorStore.getState().locationType) void evaluate();
-        setBootstrapLoading(false);
-      });
-    } else if (locationType) {
-      void evaluate();
+    if (!targetLocation) return;
+    const draft = useAdvisorStore.getState();
+    if (!draft.catalog || draft.locationType !== targetLocation) {
+      // A successful catalog load schedules evaluation with the saved answers.
+      void draft.loadCatalog(targetLocation, false);
+    } else if (!draft.isLoadingCatalog && !draft.isEvaluating) {
+      void draft.evaluate();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /** Inline location pick for direct arrivals with no chosen location yet. */
-  const pickLocation = (location: LocationType) => {
-    setBootstrapLoading(true);
-    void loadCatalog(location, false)
-      .then(() => evaluate())
-      .finally(() => setBootstrapLoading(false));
-  };
+  }, [targetLocation, attempt]);
 
   const showBrief = readiness !== null;
+  const showError = targetLocation !== null && error !== null;
+  const retry = () => setAttempt((value) => value + 1);
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 pb-56 pt-6 md:pb-44">
@@ -55,14 +45,16 @@ export default function BriefPage() {
         </Link>
       </header>
 
-      {bootstrapLoading ? (
-        <div className="card flex items-center justify-center py-10 text-slate-400">
-          <Loader2 size={22} className="animate-spin" />
+      {showError ? (
+        <div role="alert" className="card flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-bold text-red-700">{showBrief && error ? error : 'دریافت کارنامه ناموفق بود.'}</p>
+          <button type="button" className="btn-ghost" onClick={retry}>
+            تلاش مجدد
+          </button>
         </div>
       ) : null}
 
-      {/* No location chosen yet → pick it here instead of bouncing to the home page. */}
-      {!bootstrapLoading && !locationType ? (
+      {!locationType && (!targetLocation || showError) ? (
         <section className="space-y-3">
           <div className="card flex items-center gap-3">
             <ShieldCheck size={20} className="text-primary-700" />
@@ -70,14 +62,18 @@ export default function BriefPage() {
               ابتدا مکان را انتخاب کنید تا کارنامه امنیتی ساخته شود:
             </p>
           </div>
-          <LocationCards onSelect={pickLocation} />
+          <LocationCards onSelect={(location) => {
+            if (location === targetLocation) retry();
+            else setPickedLocation(location);
+          }} />
         </section>
       ) : null}
 
-      {!bootstrapLoading && locationType && !showBrief ? (
-        <div className="card flex items-center justify-center py-10 text-slate-400">
-          <Loader2 size={22} className="animate-spin" />
-        </div>
+      {targetLocation && !showBrief && !showError ? (
+        <p role="status" className="card flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
+          <Loader2 aria-hidden="true" size={22} className="animate-spin" />
+          در حال آماده‌سازی کارنامه…
+        </p>
       ) : null}
 
       {showBrief ? <SmartBriefView /> : null}
@@ -91,7 +87,7 @@ export default function BriefPage() {
         </div>
       ) : null}
 
-      <StickyLiveBar ctaHref="/brief" />
+      <StickyLiveBar ctaHref="/configure" />
     </main>
   );
 }

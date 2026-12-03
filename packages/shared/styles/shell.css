@@ -1,0 +1,69 @@
+@import './fonts/vazirmatn.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --canvas: 246 248 251;
+    --surface: 255 255 255;
+    --heading: 11 31 58;
+    --secondary: 59 77 100;
+    --muted: 82 100 123;
+    --edge: 215 225 236;
+    --edge-soft: 227 234 242;
+    --well: 246 248 251;
+    --well-strong: 235 240 246;
+    --blue-well: 237 246 255;
+    --link: 20 91 164;
+    --nav-clearance: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body {
+    @apply bg-canvas font-sans text-slate-800 antialiased;
+    font-feature-settings: 'ss01';
+    overscroll-behavior-y: contain;
+  }
+
+  a, button, input, select { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid rgb(var(--link)); outline-offset: 3px; }
+  ::selection { background: #FFCB30; color: #0B1F3A; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .card { @apply rounded-3xl bg-surface p-5 shadow-card ring-1 ring-slate-200/60; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm; }
+  .btn-primary, .btn-gold, .btn-ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary { @apply bg-primary text-white hover:bg-primary-600; }
+  /* White on Trust Blue is 3.02:1. Keep white button labels in the AA large-bold size. */
+  .btn-primary[class] { font-size: max(19px, 1.1875rem); line-height: 1.4; font-weight: 750; }
+  .btn-gold { @apply bg-gold text-ink hover:bg-gold-600; }
+  .btn-ghost { @apply border border-slate-200 bg-surface text-sm text-slate-700 hover:border-primary-300 hover:text-primary-700; }
+  .glass-light { @apply border border-white/70 bg-white/90 shadow-sticky backdrop-blur-xl; }
+  .glass-dark { @apply border border-primary-200/20 bg-field-card/90 text-white shadow-sticky backdrop-blur-xl; }
+  .floating-nav {
+    @apply fixed inset-x-0 z-40 mx-auto grid items-stretch rounded-full px-2 md:hidden;
+    width: min(calc(100% - 2rem), 28rem);
+    bottom: calc(.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  .nav-tab { @apply relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 text-[11px] font-bold text-slate-500 transition-colors hover:text-primary-700; }
+  .nav-tab[aria-current='page'] { @apply text-primary-700; }
+  .nav-tab[aria-current='page']::after { @apply absolute bottom-1 h-0.5 w-4 rounded-full bg-primary; content: ''; }
+  .tabular-fa { font-variant-numeric: tabular-nums; }
+  .safe-pt { padding-top: env(safe-area-inset-top, 0px); }
+  .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .safe-bottom-nav-offset { padding-bottom: var(--nav-clearance); }
+}

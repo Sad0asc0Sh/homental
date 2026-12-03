@@ -2,7 +2,7 @@
 
 import { BadgeCheck, ChevronLeft, ShieldCheck } from 'lucide-react';
 import { locationIcon, serviceIcon } from '@homental/shared';
-import type { CatalogResponse, LocationType } from '@homental/shared';
+import type { CatalogResponse, LocationType, ServiceKey } from '@homental/shared';
 
 export const LOCATION_OPTIONS: Array<{ value: LocationType; labelFa: string; hintFa: string }> = [
   { value: 'APARTMENT', labelFa: 'آپارتمان', hintFa: 'منزل و پارکینگ ساختمان' },
@@ -48,7 +48,7 @@ export function PillarsShowcase({
 }: {
   catalog: CatalogResponse | null;
   selected?: Partial<Record<string, { enabled: boolean }>>;
-  onToggle?: (key: string) => void;
+  onToggle: (key: ServiceKey) => void;
 }) {
   if (!catalog) {
     return (
@@ -83,7 +83,8 @@ export function PillarsShowcase({
                 <button
                   key={service.key}
                   type="button"
-                  onClick={() => onToggle?.(service.key)}
+                  aria-pressed={isEnabled}
+                  onClick={() => onToggle(service.key)}
                   className={`card flex items-start gap-3 text-right transition-all ${
                     isEnabled ? 'ring-2 ring-emerald-500' : 'hover:ring-primary-300'
                   }`}

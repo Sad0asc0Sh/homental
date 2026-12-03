@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ExternalLink, Loader2, LogIn, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Loader2, RadioTower } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
-import { getPartnerRoleConfig, PARTNER_ROLE_REGISTRY } from '@/lib/role-registry';
+import { getPartnerRoleConfig } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
 
 const CUSTOMER_URL = process.env.NEXT_PUBLIC_CUSTOMER_URL || 'http://localhost:3001';
@@ -41,30 +41,23 @@ export default function PartnersLandingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-8">
-      <section className="card space-y-4 text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-900 text-white">
-          <ShieldCheck size={24} />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="text-xl font-extrabold text-primary-950">سامانه همکاران هومنتال</h1>
-          <p className="text-sm text-slate-600">
-            با شماره موبایل همکار یا مدیر وارد شوید تا به‌صورت خودکار به پنل نقش خود هدایت شوید.
-          </p>
-        </div>
-        <button type="button" onClick={() => setAuthOpen(true)} className="btn-primary mx-auto">
-          <LogIn size={16} />
-          ورود با شماره موبایل (OTP)
-        </button>
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-2">
-        {Object.values(PARTNER_ROLE_REGISTRY).map((entry) => (
-          <div key={entry.role} className="card space-y-2">
-            <span className={`chip text-xs font-bold ${entry.badgeClassName}`}>{entry.labelFa}</span>
-            <p className="text-xs leading-6 text-slate-600">{entry.descriptionFa}</p>
+    <main className="mx-auto max-w-3xl space-y-6 px-4 pb-12 pt-8 sm:pt-14">
+      <section className="card overflow-hidden !p-0">
+        <div className="flex items-center justify-between gap-5 bg-ink px-6 py-8 text-white sm:px-10">
+          <div>
+            <h1 className="text-2xl font-black sm:text-3xl">پنل همکاران هومنتال</h1>
+            <p className="mt-2 text-sm leading-6 text-primary-100">ورود نصاب‌ها، فروشندگان و مدیران</p>
           </div>
-        ))}
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-primary/60 bg-primary-900 text-gold ring-8 ring-primary/10">
+            <RadioTower size={32} strokeWidth={1.5} />
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-6 sm:px-10">
+          <p className="max-w-xs text-sm leading-7 text-slate-600">با شماره همراه ثبت‌شده وارد شوید تا میز کار شما باز شود.</p>
+          <button type="button" onClick={() => setAuthOpen(true)} className="btn-gold rounded-full text-sm">
+            ورود با شماره همراه <ArrowLeft size={16} />
+          </button>
+        </div>
       </section>
 
       <footer className="text-center text-xs text-slate-500">

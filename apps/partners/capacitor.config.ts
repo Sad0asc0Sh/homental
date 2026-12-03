@@ -32,7 +32,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: '#064e3b',
+    backgroundColor: '#0B1F3A',
     captureInput: true,
     webContentsDebuggingEnabled: process.env['CAPACITOR_DEBUG'] === 'true',
   },
@@ -40,11 +40,11 @@ const config: CapacitorConfig = {
     StatusBar: {
       overlaysWebView: false,
       style: 'DARK',
-      backgroundColor: '#064e3b',
+      backgroundColor: '#0B1F3A',
     },
     SplashScreen: {
       launchAutoHide: true,
-      backgroundColor: '#064e3b',
+      backgroundColor: '#0B1F3A',
       showSpinner: false,
     },
     Keyboard: {

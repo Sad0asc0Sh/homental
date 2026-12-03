@@ -5,97 +5,51 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
-import { ConnectionStatusPill } from '@/components/layout/ConnectionStatusPill';
-import { getPartnerRoleConfig } from '@/lib/role-registry';
+import { activePartnerTab, getPartnerRoleConfig } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
+import { ConnectionStatusPill } from './ConnectionStatusPill';
+import { FieldModeToggle } from './FieldModeToggle';
 
 export function PartnersHeader() {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [authOpen, setAuthOpen] = useState(false);
+  useEffect(() => { useAuthStore.getState().setHasHydrated(); }, []);
 
-  // Flip hydration flag after first client mount so empty localStorage never
-  // leaves authed/gated views stuck on a loading spinner.
-  useEffect(() => {
-    useAuthStore.getState().setHasHydrated();
-  }, []);
-
-  const roleConfig = getPartnerRoleConfig(user?.role);
-  const nav = roleConfig?.navItems ?? [];
-
-  const isActive = (href: string) => {
-    if (href === '/technician') return pathname === '/technician';
-    return pathname === href || pathname.startsWith(`${href}/`);
-  };
-
+  const role = getPartnerRoleConfig(user?.role);
+  const active = role && activePartnerTab(role, pathname);
   return (
     <>
-      <header className="safe-pt sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
-          <Link href={roleConfig?.defaultRoute ?? '/'} className="flex min-w-0 items-center gap-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-amber-300">
-              <ShieldCheck size={20} />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-base font-extrabold text-primary-950">
-                هومنتال همکاران
-              </span>
-              <span className="hidden text-[10px] text-slate-500 sm:block">
-                پنل کارشناسان، فروشندگان و مدیریت
-              </span>
+      <header className="safe-pt sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
+          <Link href={role?.defaultRoute ?? '/'} className="flex items-center gap-2">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-ink text-gold ring-1 ring-primary-300/30"><ShieldCheck size={23} /></span>
+            <span>
+              <span className="block text-sm font-black text-primary-950 sm:text-lg">هومنتال همکاران</span>
+              {role && <span className="block text-[11px] font-bold text-primary-700">{role.labelFa}</span>}
             </span>
           </Link>
-
-          <nav className="hidden items-center gap-1 md:flex">
-            {nav.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
-                    active
-                      ? 'bg-emerald-50 text-emerald-900'
-                      : 'text-slate-600 hover:text-emerald-800'
-                  }`}
-                >
-                  {item.labelFa}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <ConnectionStatusPill />
-            {roleConfig ? (
-              <span className={`chip hidden text-xs font-bold sm:inline-flex ${roleConfig.badgeClassName}`}>
-                {roleConfig.labelFa}
-              </span>
-            ) : null}
-            {user ? (
-              <button
-                type="button"
-                onClick={logout}
-                className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-red-200 hover:text-red-600"
-              >
-                <LogOut size={13} />
-                خروج
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className="btn-ghost !min-h-[40px] !px-3 !py-1.5 text-xs"
-              >
-                <LogIn size={13} />
-                ورود همکار
-              </button>
-            )}
+          {role && <nav aria-label="مسیرهای همکاران" className="hidden items-center gap-1 md:flex">
+            {role.navItems.map(({ href, labelFa }) => (
+              <Link key={href} href={href} aria-current={active === href ? 'page' : undefined}
+                className="rounded-full px-3 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-primary-50 aria-[current=page]:text-primary-700">
+                {labelFa}
+              </Link>
+            ))}
+          </nav>}
+          <div className="flex items-center gap-1 sm:gap-2">
+            {role && <ConnectionStatusPill />}
+            <FieldModeToggle />
+            <button type="button" aria-label={user ? 'خروج از حساب' : 'ورود همکار'}
+              onClick={user ? logout : () => setAuthOpen(true)} className="btn-ghost min-w-11 rounded-full !px-2.5">
+              {user ? <LogOut size={16} /> : <LogIn size={16} />}
+              <span className={user ? 'hidden lg:inline' : ''}>{user ? 'خروج' : 'ورود'}</span>
+            </button>
           </div>
         </div>
       </header>
-      {authOpen ? <AuthModal onDone={() => setAuthOpen(false)} /> : null}
+      {authOpen && <AuthModal onDone={() => setAuthOpen(false)} />}
     </>
   );
 }

@@ -21,6 +21,7 @@ export interface PartnerRoleConfig {
   descriptionFa: string;
   badgeClassName: string;
   defaultRoute: string;
+  defaultFieldMode: 'light' | 'dark';
   allowedPrefixes: readonly string[];
   navItems: readonly PartnerNavItem[];
 }
@@ -37,6 +38,7 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
     descriptionFa: 'اعزام‌های زنده، اجرای پروژه، متراژ و فروشگاه تأمین کالا',
     badgeClassName: ROLE_METADATA.TECHNICIAN.badgeClassName,
     defaultRoute: '/technician',
+    defaultFieldMode: 'dark',
     allowedPrefixes: ['/technician', '/wallet'],
     navItems: [
       {
@@ -65,6 +67,7 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
     descriptionFa: 'کاتالوگ قیمت همکار، موجودی، سفارش‌های ارسالی و خدمات پس از فروش',
     badgeClassName: ROLE_METADATA.SELLER.badgeClassName,
     defaultRoute: '/seller',
+    defaultFieldMode: 'light',
     allowedPrefixes: ['/seller', '/wallet'],
     navItems: [
       {
@@ -87,7 +90,8 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
     descriptionFa: 'مدیریت صف سفارش‌های شعبه، تکنسین‌ها و تیکت‌های ضمانت',
     badgeClassName: ROLE_METADATA.BRANCH_ADMIN.badgeClassName,
     defaultRoute: '/branch',
-    allowedPrefixes: ['/branch', '/wallet'],
+    defaultFieldMode: 'light',
+    allowedPrefixes: ['/branch'],
     navItems: [
       {
         href: '/branch',
@@ -103,6 +107,7 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
     descriptionFa: 'داشبورد مالی و صندوق ۵٪ ضمانت، توسعه شهرها و تنظیمات پلتفرم',
     badgeClassName: ROLE_METADATA.SUPER_ADMIN.badgeClassName,
     defaultRoute: '/admin',
+    defaultFieldMode: 'light',
     allowedPrefixes: ['/admin', '/branch'],
     navItems: [
       {
@@ -123,6 +128,12 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
 
 export function getPartnerRoleConfig(role: string | null | undefined): PartnerRoleConfig | null {
   return isPartnerRole(role) ? PARTNER_ROLE_REGISTRY[role] : null;
+}
+
+export function activePartnerTab(config: PartnerRoleConfig, path: string) {
+  return config.navItems
+    .filter(({ href }) => path === href || path.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
 export function isRouteAllowedForPartnerRole(

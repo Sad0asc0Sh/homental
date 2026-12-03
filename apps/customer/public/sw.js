@@ -1,4 +1,5 @@
-const CACHE_NAME = 'homental-customer-static-v1';
+const CACHE_PREFIX = 'homental-customer-static-';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const OFFLINE_URL = '/offline';
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -11,7 +12,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -20,9 +21,10 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
-      )
+      .then((keys) => {
+        const oldCaches = keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME);
+        return Promise.all(oldCaches.map((key) => caches.delete(key)));
+      })
       .then(() => self.clients.claim()),
   );
 });

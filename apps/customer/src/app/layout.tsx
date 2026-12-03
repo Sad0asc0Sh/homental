@@ -1,16 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Vazirmatn } from 'next/font/google';
 import { CustomerBottomNav } from '@/components/layout/CustomerBottomNav';
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { CustomerRoleGate } from '@/components/layout/CustomerRoleGate';
 import { PwaRuntime } from '@/components/layout/PwaRuntime';
 import './globals.css';
-
-const vazirmatn = Vazirmatn({
-  subsets: ['arabic'],
-  variable: '--font-vazir',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   applicationName: 'هومنتال',
@@ -32,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0f2438',
+  themeColor: '#0B1F3A',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -41,7 +34,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
-      <body className={`${vazirmatn.variable} min-h-[100dvh] font-sans`}>
+      <body className="min-h-[100dvh] font-sans">
         <PwaRuntime />
         <CustomerHeader />
         <div className="safe-bottom-nav-offset md:pb-0">
