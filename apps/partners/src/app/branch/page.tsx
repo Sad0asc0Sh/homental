@@ -42,9 +42,7 @@ function useAdminTechnicians(status?: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(() => {
     api.adminTechnicians({ status, limit: 100 })
       .then(setTechs)
       .catch((err: Error) => setError(err.message))
@@ -52,8 +50,14 @@ function useAdminTechnicians(status?: string) {
   }, [status]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError(null);
+    load();
+  }
 
   return { techs, loading, error, reload };
 }
@@ -609,16 +613,20 @@ function Tab3Claims() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
-    setError(null);
+  const load = useCallback(() => {
     api.adminWarrantyClaims()
       .then(setClaims)
       .catch((err: Error) => setError(err.message));
   }, []);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setError(null);
+    load();
+  }
 
   const update = async (claimId: string, status: string) => {
     setBusyId(claimId);
@@ -704,12 +712,11 @@ function Tab3Claims() {
 function BranchDashboard({ userRole }: { userRole: string }) {
   const accessToken = useAuthStore((s) => s.accessToken);
   const [orders, setOrders] = useState<OrdersPage<BranchOrderRow> | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [tab, setTab] = useState<TabKey>('queue');
 
-  const reloadOrders = useCallback(() => {
+  const loadOrders = useCallback(() => {
     if (!accessToken) return;
-    setRefreshing(true);
     api.orders<BranchOrderRow>({ limit: 50 })
       .then(setOrders)
       .catch(() => undefined)
@@ -717,8 +724,14 @@ function BranchDashboard({ userRole }: { userRole: string }) {
   }, [accessToken]);
 
   useEffect(() => {
-    reloadOrders();
-  }, [reloadOrders]);
+    loadOrders();
+  }, [loadOrders]);
+
+  function reloadOrders() {
+    if (!accessToken) return;
+    setRefreshing(true);
+    loadOrders();
+  }
 
   const { connected } = useDispatchSocket(accessToken, {
     notification: () => reloadOrders(),
@@ -822,5 +835,5 @@ export default function BranchPage() {
     );
   }
 
-  return <BranchDashboard userRole={user.role} />;
+  return <BranchDashboard key={user.id} userRole={user.role} />;
 }

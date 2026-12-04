@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import { ChevronDown, Package, Wrench } from 'lucide-react';
 import { FieldFactory } from './FieldFactory';
 import { serviceIcon } from '@homental/shared';
@@ -28,7 +28,6 @@ function ServiceConfiguratorCard({ service }: { service: PublicService }) {
   const [isOpen, setIsOpen] = useState(true);
   if (!selection) return null;
 
-  const Icon = serviceIcon(service.iconKey);
   const config = selection.config;
   const goals = Array.isArray(config['goals']) ? (config['goals'] as string[]) : [];
   const SUPPLY_MODES: Array<{ value: SupplyMode; labelFa: string; icon: typeof Package }> = [
@@ -45,7 +44,7 @@ function ServiceConfiguratorCard({ service }: { service: PublicService }) {
           className="flex flex-1 items-center gap-3 text-right"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-900 text-white">
-            <Icon size={20} />
+            {createElement(serviceIcon(service.iconKey), { size: 20 })}
           </span>
           <span>
             <span className="flex items-center gap-2 font-extrabold text-slate-800">

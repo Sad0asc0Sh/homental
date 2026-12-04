@@ -71,9 +71,7 @@ export function CitiesBranchesTab() {
   const [branchForm, setBranchForm] = useState<BranchForm>(EMPTY_BRANCH_FORM);
   const [branchModalError, setBranchModalError] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(() => {
     Promise.all([api.adminCities(), api.adminBranches()])
       .then(([cityRows, branchRows]) => {
         setCities(cityRows);
@@ -86,8 +84,14 @@ export function CitiesBranchesTab() {
   }, []);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError(null);
+    load();
+  }
 
   const toggleCityActive = async (city: AdminCity) => {
     setBusyKey(`city:${city.id}`);

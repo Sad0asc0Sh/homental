@@ -16,13 +16,18 @@ const sessionSelection = new Map<string, string>();
 
 export function useSavedLocations() {
   const owner = useAuthStore((s) => s.accessToken && s.user?.role === 'CUSTOMER' ? s.user.id : null);
+  const [previousOwner, setPreviousOwner] = useState(owner);
   const [data, setData] = useState<Locations | null>(null);
   const [failedOwner, setFailedOwner] = useState<string | null>(null);
 
-  useEffect(() => {
-    let current = true;
+  if (owner !== previousOwner) {
+    setPreviousOwner(owner);
     setData(null);
     setFailedOwner(null);
+  }
+
+  useEffect(() => {
+    let current = true;
     if (!owner) return;
     void api.properties().then((rows) => {
       if (!current) return;

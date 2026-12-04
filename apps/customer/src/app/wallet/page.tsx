@@ -18,7 +18,7 @@ const TOPUP_PRESETS = [
 function WalletAccount({ role }: { role: string }) {
   const [data, setData] = useState<WalletMe | null>(null);
   const [error, setError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [amount, setAmount] = useState('2000000');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -26,24 +26,27 @@ function WalletAccount({ role }: { role: string }) {
   const topupAttempt = useRef<{ amount: string; key: string } | null>(null);
   const canTopUp = role === 'CUSTOMER' || role === 'TECHNICIAN';
 
-  const reload = useCallback(async (page = 1) => {
+  const load = useCallback((page = 1) => {
     const sequence = ++request.current;
-    setRefreshing(true);
-    setError('');
-    try {
-      const result = await api.walletMe(page);
-      if (sequence === request.current) setData(result);
-    } catch (failure) {
-      if (sequence === request.current) setError(failure instanceof ApiError ? failure.message : 'بارگیری کیف پول ناموفق بود.');
-    } finally {
-      if (sequence === request.current) setRefreshing(false);
-    }
+    return api.walletMe(page)
+      .then((result) => { if (sequence === request.current) setData(result); })
+      .catch((failure: unknown) => {
+        if (sequence !== request.current) return;
+        setError(failure instanceof ApiError ? failure.message : 'بارگیری کیف پول ناموفق بود.');
+      })
+      .finally(() => { if (sequence === request.current) setRefreshing(false); });
   }, []);
 
   useEffect(() => {
-    void reload();
+    void load();
     return () => { request.current += 1; };
-  }, [reload]);
+  }, [load]);
+
+  function reload(page = 1) {
+    setRefreshing(true);
+    setError('');
+    return load(page);
+  }
 
   const validAmount = /^\d{1,19}$/.test(amount) && BigInt(amount) > BigInt(0) && BigInt(amount) <= BigInt('9223372036854775807');
 

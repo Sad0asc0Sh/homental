@@ -167,33 +167,40 @@ function ClaimModal({ card, onClose, onDone }: { card: WarrantyCard; onClose: ()
 }
 
 export default function WarrantiesPage() {
+  const owner = useAuthStore((s) => s.accessToken && s.user?.role === 'CUSTOMER' ? s.user.id : undefined);
+  return <WarrantiesView key={owner ?? 'guest'} />;
+}
+
+function WarrantiesView() {
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [cards, setCards] = useState<WarrantyCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [claimCard, setClaimCard] = useState<WarrantyCard | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
 
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     if (!accessToken || user?.role !== 'CUSTOMER') return;
-    setRefreshing(true);
-    setError(null);
     api.warrantiesMe()
-      .then(setCards)
+      .then((result) => {
+        setCards(result);
+        setError(null);
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setRefreshing(false));
   }, [accessToken, user?.role]);
 
   useEffect(() => {
-    if (!accessToken || user?.role !== 'CUSTOMER') {
-      setCards(null);
-      setError(null);
-      return;
-    }
-    reload();
-  }, [accessToken, user?.role, reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setRefreshing(true);
+    setError(null);
+    load();
+  }
 
   if (!hasHydrated) {
     return (

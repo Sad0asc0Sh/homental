@@ -151,29 +151,34 @@ function TechnicianSupplyPortal() {
   const [caseLine, setCaseLine] = useState<CaseLine | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const refresh = useRef(0);
 
-  const reload = useCallback(async () => {
+  const load = useCallback(() => {
     const sequence = ++refresh.current;
-    setLoading(true);
-    setError('');
-    const result = await Promise.allSettled([api.supplyCatalog(), api.supplyOrders(), api.walletMe(), api.supplierCases()]);
-    if (sequence !== refresh.current) return;
-    if (result[0].status === 'fulfilled') setCatalog(result[0].value);
-    if (result[1].status === 'fulfilled') setOrders(result[1].value);
-    if (result[2].status === 'fulfilled') setWallet(result[2].value);
-    if (result[3].status === 'fulfilled') setCases(result[3].value);
-    const failure = result.find((entry) => entry.status === 'rejected');
-    if (failure?.status === 'rejected') setError(supplyError(failure.reason, 'بارگیری اطلاعات تأمین ناموفق بود.'));
-    setLoading(false);
+    return Promise.allSettled([api.supplyCatalog(), api.supplyOrders(), api.walletMe(), api.supplierCases()]).then((result) => {
+      if (sequence !== refresh.current) return;
+      if (result[0].status === 'fulfilled') setCatalog(result[0].value);
+      if (result[1].status === 'fulfilled') setOrders(result[1].value);
+      if (result[2].status === 'fulfilled') setWallet(result[2].value);
+      if (result[3].status === 'fulfilled') setCases(result[3].value);
+      const failure = result.find((entry) => entry.status === 'rejected');
+      if (failure?.status === 'rejected') setError(supplyError(failure.reason, 'بارگیری اطلاعات تأمین ناموفق بود.'));
+      setLoading(false);
+    });
   }, []);
 
   useEffect(() => {
-    void reload();
+    void load();
     return () => { refresh.current += 1; };
-  }, [reload]);
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError('');
+    return load();
+  }
 
   const updateCase = (ticket: SupplierCase) => {
     setCases((current) => current.some(({ id }) => id === ticket.id)

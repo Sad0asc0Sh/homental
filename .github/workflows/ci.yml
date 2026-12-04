@@ -44,9 +44,13 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.22.1'
+          node-version: '24.23.0'
           cache: npm
-      - run: npm ci
+      - name: Install workspace dependencies
+        run: |
+          node --version
+          npm --version
+          npm ci
       - run: npm run prisma:validate
       - run: npm run prisma:generate
       - run: npm run typecheck:packages
@@ -75,9 +79,9 @@ jobs:
           PHASE12C_PROPERTIES_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_properties
           PHASE13A_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_production
         run: npm run test:api:integration
-      - name: Install Chromium
+      - name: Install Chromium and WebKit
         timeout-minutes: 5
-        run: npx --no-install playwright install --with-deps chromium
+        run: npx --no-install playwright install --with-deps chromium webkit
       - name: Frontend smoke tests
         timeout-minutes: 5
         run: npm run test:frontend

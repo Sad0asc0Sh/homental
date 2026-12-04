@@ -5,8 +5,10 @@
   "private": true,
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=20"
+    "node": "^24.23.0",
+    "npm": "^11.21.3"
   },
+  "packageManager": "npm@11.21.3",
   "workspaces": [
     "apps/*",
     "packages/*"

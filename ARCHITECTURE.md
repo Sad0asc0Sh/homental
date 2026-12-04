@@ -6,14 +6,14 @@
 ## 1. What Homental is
 
 An **npm workspaces monorepo** (NestJS + Prisma Modular Monolith API
-+ two Next.js 14 RTL Persian frontends + shared packages) starting as a Smart Security
++ two Next.js 16 RTL Persian frontends + shared packages) starting as a Smart Security
 Advisor & Snapp-like dispatch platform in **Mashhad**, designed to grow into a
 multi-city Super-App (branches, verified second-hand goods, hourly space booking)
 **without rewriting the core**.
 
 - Backend (`apps/api`): NestJS (strict TS) — modular monolith with shared core + vertical modules on port `3000`
-- Customer Frontend (`apps/customer`): Next.js 14 RTL Persian app («هومنتال») on port `3001` — advisor, configurator, brief, orders, warranties, customer wallet
-- Partners & Staff Frontend (`apps/partners`): Next.js 14 RTL Persian app («هومنتال همکاران») on port `3002` — role-gated portals for technicians (`TECHNICIAN`), sellers (`SELLER`), branch admins (`BRANCH_ADMIN`), and super admins (`SUPER_ADMIN`)
+- Customer Frontend (`apps/customer`): Next.js 16 RTL Persian app («هومنتال») on port `3001` — advisor, configurator, brief, orders, warranties, customer wallet
+- Partners & Staff Frontend (`apps/partners`): Next.js 16 RTL Persian app («هومنتال همکاران») on port `3002` — role-gated portals for technicians (`TECHNICIAN`), sellers (`SELLER`), branch admins (`BRANCH_ADMIN`), and super admins (`SUPER_ADMIN`)
 - Shared Packages (`packages/*`):
   - `packages/shared` (`@homental/shared`): domain & partner-supply types, role metadata, 12-state order metadata, Persian formatters, schema icon mappings
   - `packages/api-client` (`@homental/api-client`): typed `/api/v1` HTTP client with single-flight refresh rotation, `/dispatch` Socket.io hook, parameterized Zustand auth store factory (per-app `storageKey`)
@@ -78,8 +78,8 @@ homental/
 │   │               ├── dispatch/        Redis GEO priority/expanding waves, weighted scoring, 30s offers
 │   │               ├── warranty/        activation/claims/reserve release
 │   │               └── reviews/         ratings feeding dispatch scoring
-│   ├── customer/                 Next.js 14 RTL Persian customer app «هومنتال» (:3001) + Dockerfile
-│   └── partners/                 Next.js 14 RTL Persian partner/staff app «هومنتال همکاران» (:3002) + Dockerfile
+│   ├── customer/                 Next.js 16 RTL Persian customer app «هومنتال» (:3001) + Dockerfile
+│   └── partners/                 Next.js 16 RTL Persian partner/staff app «هومنتال همکاران» (:3002) + Dockerfile
 └── packages/
     ├── shared/                   @homental/shared — domain/partner types, roles, order states, Persian formatters, icons
     ├── api-client/               @homental/api-client — HTTP client, Socket.io hook, parameterized Zustand auth store
@@ -113,5 +113,6 @@ imports between them (enforced by `apps/api/test/phase11c-boundaries.spec.ts`).
 Every milestone runs Prisma validation and generation, shared package type
 checks, lint, the three application builds and the API unit suite. CI migrates
 disposable PostGIS databases and runs the integration and E2E suites with
-Redis. The Phase 13A audit records the seed replay, health, Docker and
-production-provider checks separately.
+Redis. The frontend gates use Chromium and focused WebKit tests against
+the Webpack-built standalone servers. The Phase 13A and 13B.1 audits record
+the Docker, health and production-provider checks separately.

@@ -205,10 +205,12 @@ function EscrowApprovalCard({ order, onDone }: { order: OrderDetail; onDone: () 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshWallet = useCallback(() => {
-    setWalletError(null);
+  const loadWallet = useCallback(() => {
     api.walletMe()
-      .then(setWallet)
+      .then((result) => {
+        setWallet(result);
+        setWalletError(null);
+      })
       .catch((err: Error) => {
         setWallet(null);
         setWalletError(err.message);
@@ -216,8 +218,13 @@ function EscrowApprovalCard({ order, onDone }: { order: OrderDetail; onDone: () 
   }, []);
 
   useEffect(() => {
-    refreshWallet();
-  }, [refreshWallet]);
+    loadWallet();
+  }, [loadWallet]);
+
+  function refreshWallet() {
+    setWalletError(null);
+    loadWallet();
+  }
 
   const balance = BigInt(wallet?.wallet.balance ?? '0');
   const short = wallet ? BigInt(quote) - balance : BigInt(0);
@@ -482,6 +489,11 @@ function ReviewCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
 
 export default function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
+  const owner = useAuthStore((s) => s.accessToken ? s.user?.id : undefined);
+  return <OrderTrackingView key={id + ':' + (owner ?? 'guest')} id={id} />;
+}
+
+function OrderTrackingView({ id }: { id: string }) {
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -492,26 +504,30 @@ export default function OrderTrackingPage() {
   const [authOpen, setAuthOpen] = useState(false);
   const requestSequence = useRef(0);
 
-  const refetch = useCallback(() => {
+  const loadOrder = useCallback(() => {
     if (!id || !accessToken) return;
     const sequence = ++requestSequence.current;
-    setRefreshing(true);
-    setError(null);
     api.order(id)
-      .then((next) => { if (sequence === requestSequence.current) setOrder(next); })
+      .then((next) => {
+        if (sequence !== requestSequence.current) return;
+        setOrder(next);
+        setError(null);
+      })
       .catch((err: Error) => { if (sequence === requestSequence.current) setError(err.message); })
       .finally(() => { if (sequence === requestSequence.current) setRefreshing(false); });
   }, [id, accessToken]);
 
   useEffect(() => {
-    if (!accessToken) {
-      requestSequence.current++;
-      setOrder(null);
-      setError(null);
-      return;
-    }
-    refetch();
-  }, [accessToken, refetch]);
+    loadOrder();
+    return () => { requestSequence.current += 1; };
+  }, [loadOrder]);
+
+  function refetch() {
+    if (!id || !accessToken) return;
+    setRefreshing(true);
+    setError(null);
+    loadOrder();
+  }
 
   const { connected, joinOrder } = useDispatchSocket(accessToken, {
     ORDER_SEARCHING: (payload) => {
@@ -546,8 +562,8 @@ export default function OrderTrackingPage() {
   }, [id, accessToken, joinOrder]);
 
   useEffect(() => {
-    if (connected) refetch();
-  }, [connected, refetch]);
+    if (connected) loadOrder();
+  }, [connected, loadOrder]);
 
   if (!hasHydrated) {
     return (

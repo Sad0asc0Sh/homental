@@ -14,9 +14,7 @@ export function FinanceTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(() => {
     api.adminFinanceSummary()
       .then(setSummary)
       .catch((err: Error) =>
@@ -26,8 +24,14 @@ export function FinanceTab() {
   }, []);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError(null);
+    load();
+  }
 
   if (loading && !summary) {
     return (

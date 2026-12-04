@@ -53,9 +53,7 @@ export function AdvisoryRulesTab() {
     scoreImpactJson: '{"intrusion": 25}',
   });
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(() => {
     api.adminAdvisoryRules()
       .then((rows) => {
         setRules(rows);
@@ -72,8 +70,14 @@ export function AdvisoryRulesTab() {
   }, []);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError(null);
+    load();
+  }
 
   const toggleActive = async (rule: AdminAdvisoryRule) => {
     setBusyId(rule.id);

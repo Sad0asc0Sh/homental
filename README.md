@@ -1,6 +1,6 @@
 # Homental — npm Workspaces Monorepo (Security & Peace-of-Mind Platform)
 
-**NestJS Modular Monolith** backend + dual **Next.js 14 RTL Persian**
+**NestJS Modular Monolith** backend + dual **Next.js 16 RTL Persian**
 frontends (`هومنتال` for customers & `هومنتال همکاران` for partners/staff) backed by shared
 workspace packages. Phase 1 pilot: Smart Security Advisor & Snapp-like Dispatch in
 **Mashhad** — designed to scale into a multi-city Super-App without rewriting the core.
@@ -18,7 +18,8 @@ workspace packages. Phase 1 pilot: Smart Security Advisor & Snapp-like Dispatch 
 
 ## Quick Start
 
-Use Node.js 24 LTS. CI and the Dockerfiles use Node.js 24.22.1.
+Use Node.js 24 LTS and npm 11. CI and the Dockerfiles use Node.js 24.23.0
+with npm 11.21.3. Install from the committed workspace lockfile with `npm ci`.
 
 ### Option A: Local Development (Infra in Docker, Apps via npm workspaces)
 
@@ -155,8 +156,8 @@ Seed data (after `npm run prisma:seed`) contains these Mashhad pilot phone numbe
 │   │   ├── src/                  config, common, infrastructure, core + vertical modules
 │   │   ├── test/                 E2E & architectural boundary tests
 │   │   └── Dockerfile            Multi-stage Node 24 Alpine NestJS image
-│   ├── customer/                 Next.js 14 App Router — Customer RTL Persian UI «هومنتال» (:3001)
-│   └── partners/                 Next.js 14 App Router — Role-gated Partner & Staff UI «هومنتال همکاران» (:3002)
+│   ├── customer/                 Next.js 16 App Router — Customer RTL Persian UI «هومنتال» (:3001)
+│   └── partners/                 Next.js 16 App Router — Role-gated Partner & Staff UI «هومنتال همکاران» (:3002)
 └── packages/
     ├── shared/                   @homental/shared
     ├── api-client/               @homental/api-client
@@ -174,7 +175,7 @@ Seed data (after `npm run prisma:seed`) contains these Mashhad pilot phone numbe
 | `npm run test:api:unit` | Run unit and module-boundary tests without live services |
 | `npm run test:api:integration` | Run integration and E2E suites with disposable services and required URLs |
 | `npm run test:api` | Discover all API suites. Infrastructure-dependent suites require the test URLs to run |
-| `npm run test:frontend` | Run Chromium smoke tests after `npm run build:all` and `npx playwright install chromium` |
+| `npm run test:frontend` | Run Chromium regression tests and focused WebKit tests against both standalone builds |
 | `npm run prisma:validate` / `generate` / `migrate` / `deploy` / `seed` | Prisma CLI targeting `apps/api/prisma/schema.prisma` |
 | `npm run infra:up` / `down` | PostgreSQL+PostGIS & Redis Docker lifecycle |
 
@@ -182,6 +183,24 @@ The [CI workflow](.github/workflows/ci.yml) provisions independent disposable
 test databases, migrates each one, seeds the seller fixture, then runs the
 integration suite with explicit database and Redis URLs. Use the same fixture
 layout for local integration runs.
+
+Both portals use React 19 and Tailwind 3. Development and production builds
+select Webpack explicitly. Next.js 16 checks TypeScript during the build.
+Run `npm run lint:all` separately to run ESLint across the API and both portals.
+CI and the frontend Docker builders enforce the CLI lint checks.
+
+```bash
+npm run build:customer
+npm run build:partners
+npx --no-install playwright install chromium webkit
+npm run test:frontend
+```
+
+The browser tests start both packaged standalone servers. CI installs Chromium
+and WebKit with their Linux dependencies. WebKit covers deep links and PWA
+behavior. Native packaging and physical-device checks have their own verification.
+See the [Phase 13B.1 audit](docs/audits/PHASE_13B1_MODERNIZATION.md) for the
+verified platform versions, test results, and remaining release blockers.
 
 ## Key Invariants (see ARCHITECTURE.md for the full 17)
 

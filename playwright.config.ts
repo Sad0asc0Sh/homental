@@ -8,17 +8,23 @@ export default defineConfig({
   forbidOnly: Boolean(process.env['CI']),
   timeout: 25_000,
   workers: 2,
-  use: { browserName: 'chromium', trace: 'retain-on-failure' },
+  use: { trace: 'retain-on-failure' },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    {
+      name: 'webkit',
+      use: { browserName: 'webkit' },
+      testMatch: ['order-route.spec.ts', 'pwa.spec.ts'],
+    },
+  ],
   webServer: [
     {
-      command: 'node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3101',
-      cwd: './apps/customer',
+      command: 'node tests/frontend/start-standalone.cjs customer 3101',
       url: customerUrl,
       timeout: 45_000,
     },
     {
-      command: 'node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3102',
-      cwd: './apps/partners',
+      command: 'node tests/frontend/start-standalone.cjs partners 3102',
       url: partnersUrl,
       timeout: 45_000,
     },

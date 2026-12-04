@@ -21,17 +21,23 @@ function searchText(value: string) {
 export function HomeCatalog({ query }: { query: string }) {
   const router = useRouter();
   const locationType = useAdvisorStore((s) => s.locationType);
-  const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    location: typeof locationType;
+    attempt: number;
+    catalog: CatalogResponse | null;
+  } | null>(null);
+  const currentResult = result && result.location === locationType && result.attempt === attempt ? result : null;
+  const catalog = currentResult?.catalog ?? null;
+  const failed = currentResult !== null && catalog === null;
 
   useEffect(() => {
     let current = true;
-    setCatalog(null);
-    setFailed(false);
     void api.catalogSchemas(locationType ?? undefined).then((data) => {
-      if (current) setCatalog(data);
-    }).catch(() => { if (current) setFailed(true); });
+      if (current) setResult({ location: locationType, attempt, catalog: data });
+    }).catch(() => {
+      if (current) setResult({ location: locationType, attempt, catalog: null });
+    });
     return () => { current = false; };
   }, [locationType, attempt]);
 

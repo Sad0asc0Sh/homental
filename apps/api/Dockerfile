@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.1-alpine AS deps
+FROM node:24.23.0-alpine AS deps
 RUN apk add --no-cache openssl
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -20,7 +20,7 @@ COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/nest-cli.json 
 COPY apps/api/src ./apps/api/src
 RUN npm run build --workspace=apps/api
 
-FROM node:24.22.1-alpine AS prod-deps
+FROM node:24.23.0-alpine AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/package.json
@@ -32,7 +32,7 @@ COPY packages/device-bridge/package.json ./packages/device-bridge/package.json
 RUN npm ci --omit=dev --omit=optional --workspace=apps/api --ignore-scripts --no-audit --no-fund
 COPY --from=deps /app/node_modules/.prisma ./node_modules/.prisma
 
-FROM node:24.22.1-alpine AS runner
+FROM node:24.23.0-alpine AS runner
 RUN apk add --no-cache openssl
 WORKDIR /app
 ENV NODE_ENV=production

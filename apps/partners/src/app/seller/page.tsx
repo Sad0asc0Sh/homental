@@ -138,35 +138,40 @@ function SellerPortal() {
   const [shipments, setShipments] = useState<SellerShipmentView[]>([]);
   const [cases, setCases] = useState<SupplierCase[]>([]);
   const [wallet, setWallet] = useState<WalletMe | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const refresh = useRef(0);
 
-  const reload = useCallback(async (walletPage = 1) => {
+  const load = useCallback((walletPage = 1) => {
     const sequence = ++refresh.current;
-    setLoading(true);
-    setError('');
-    const result = await Promise.allSettled([
+    return Promise.allSettled([
       api.sellerProfile(), api.sellerProducts(), api.sellerOffers(), api.sellerFulfillments(), api.supplierCases(), api.walletMe(walletPage),
-    ]);
-    if (sequence !== refresh.current) return;
-    if (result[0].status === 'fulfilled') setProfile(result[0].value);
-    if (result[1].status === 'fulfilled') setProducts(result[1].value);
-    if (result[2].status === 'fulfilled') setOffers(result[2].value);
-    if (result[3].status === 'fulfilled') setShipments(result[3].value);
-    if (result[4].status === 'fulfilled') setCases(result[4].value);
-    if (result[5].status === 'fulfilled') setWallet(result[5].value);
-    const failure = result.find((entry) => entry.status === 'rejected');
-    if (failure?.status === 'rejected') setError(supplyError(failure.reason, 'بارگیری پنل فروشنده ناموفق بود.'));
-    setLoading(false);
+    ]).then((result) => {
+      if (sequence !== refresh.current) return;
+      if (result[0].status === 'fulfilled') setProfile(result[0].value);
+      if (result[1].status === 'fulfilled') setProducts(result[1].value);
+      if (result[2].status === 'fulfilled') setOffers(result[2].value);
+      if (result[3].status === 'fulfilled') setShipments(result[3].value);
+      if (result[4].status === 'fulfilled') setCases(result[4].value);
+      if (result[5].status === 'fulfilled') setWallet(result[5].value);
+      const failure = result.find((entry) => entry.status === 'rejected');
+      if (failure?.status === 'rejected') setError(supplyError(failure.reason, 'بارگیری پنل فروشنده ناموفق بود.'));
+      setLoading(false);
+    });
   }, []);
 
   useEffect(() => {
-    void reload();
+    void load();
     return () => { refresh.current += 1; };
-  }, [reload]);
+  }, [load]);
+
+  function reload(walletPage = 1) {
+    setLoading(true);
+    setError('');
+    return load(walletPage);
+  }
 
   const updateOffer = (offer: SellerOfferView) => {
     setOffers((current) => current.some(({ id }) => id === offer.id)

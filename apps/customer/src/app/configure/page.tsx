@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { createElement, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { PillarsShowcase, LOCATION_OPTIONS } from '@/components/catalog/catalog-parts';
 import { AdvisoryBanner } from '@/components/advisor/AdvisoryBanner';
@@ -22,13 +22,12 @@ function BuildingContextBar() {
     locationType === 'APARTMENT' || locationType === 'PARKING' || locationType === 'WAREHOUSE';
   if (!relevant) return null;
 
-  const Icon = locationIcon((locationType ?? 'APARTMENT') as LocationType);
   const label = LOCATION_OPTIONS.find((option) => option.value === locationType)?.labelFa ?? '';
   return (
     <div className="card flex items-center justify-between gap-4">
       <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
-          <Icon size={18} />
+          {createElement(locationIcon(locationType), { size: 18 })}
         </span>
         <div>
           <p className="text-sm font-bold text-slate-700">{label}</p>

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.1-alpine AS deps
+FROM node:24.23.0-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json ./apps/api/package.json
@@ -24,9 +24,10 @@ ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 ENV NEXT_PUBLIC_CUSTOMER_URL=$NEXT_PUBLIC_CUSTOMER_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
+RUN npm run lint --workspace=apps/partners
 RUN npm run build --workspace=apps/partners
 
-FROM node:24.22.1-alpine AS runner
+FROM node:24.23.0-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3002

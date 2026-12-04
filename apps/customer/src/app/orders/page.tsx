@@ -10,32 +10,39 @@ import { formatToman, toPersianDigits } from '@homental/shared';
 import { useAuthStore } from '@/store/auth.store';
 
 export default function OrdersPage() {
+  const owner = useAuthStore((s) => s.accessToken ? s.user?.id : undefined);
+  return <OrdersView key={owner ?? 'guest'} />;
+}
+
+function OrdersView() {
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [data, setData] = useState<OrdersPageData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
 
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     if (!accessToken) return;
-    setRefreshing(true);
-    setError(null);
     api.orders()
-      .then(setData)
+      .then((result) => {
+        setData(result);
+        setError(null);
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setRefreshing(false));
   }, [accessToken]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setData(null);
-      setError(null);
-      return;
-    }
-    reload();
-  }, [accessToken, reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setRefreshing(true);
+    setError(null);
+    load();
+  }
 
   if (!hasHydrated) {
     return (

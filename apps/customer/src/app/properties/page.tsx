@@ -84,6 +84,11 @@ function toNum(raw: string): number {
 }
 
 export default function PropertiesPage() {
+  const owner = useAuthStore((s) => s.accessToken && s.user?.role === 'CUSTOMER' ? s.user.id : undefined);
+  return <PropertiesView key={owner ?? 'guest'} />;
+}
+
+function PropertiesView() {
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -91,7 +96,7 @@ export default function PropertiesPage() {
   const [authOpen, setAuthOpen] = useState(false);
   const [properties, setProperties] = useState<CustomerPropertyView[] | null>(null);
   const [cities, setCities] = useState<CityDto[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -106,14 +111,13 @@ export default function PropertiesPage() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaSuccess, setMediaSuccess] = useState<string | null>(null);
 
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     if (!accessToken || user?.role !== 'CUSTOMER') return;
-    setLoading(true);
-    setError(null);
     Promise.all([api.properties(), api.cities()])
       .then(([propRows, cityRows]) => {
         setProperties(propRows);
         setCities(cityRows);
+        setError(null);
       })
       .catch((err: unknown) => {
         setError(err instanceof ApiError ? err.message : 'خطا در دریافت املاک ذخیره‌شده.');
@@ -122,12 +126,14 @@ export default function PropertiesPage() {
   }, [accessToken, user?.role]);
 
   useEffect(() => {
-    if (!accessToken || user?.role !== 'CUSTOMER') {
-      setProperties(null);
-      return;
-    }
-    reload();
-  }, [accessToken, user?.role, reload]);
+    load();
+  }, [load]);
+
+  function reload() {
+    setLoading(true);
+    setError(null);
+    load();
+  }
 
   const openCreate = () => {
     const defaultCityId = cities.find((c) => c.slug === 'mashhad')?.id ?? cities[0]?.id ?? '';
