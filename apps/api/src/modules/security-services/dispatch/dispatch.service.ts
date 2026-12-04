@@ -19,7 +19,7 @@ import type { DispatchWeights } from './candidate-scorer';
 import { assertValidTransition } from '../orders/order-state-machine';
 import { guaranteedPackageNet } from '../orders/order-projections';
 import { MANAGED_PRICING_VERSION } from '../pricing/managed-pricing';
-import { dispatchPriorityPolicy } from './dispatch-priority-policy';
+import { dispatchPriorityPolicy } from '@modules/admin-config/dispatch-priority-policy';
 
 type DispatchAudience = 'TOP' | 'ALL';
 type DispatchOfferConfig = ReturnType<typeof dispatchPriorityPolicy> & {
@@ -81,10 +81,8 @@ export class DispatchService {
   async onOrderSearching(payload: { orderId: string }): Promise<void> {
     try {
       await this.startSearch(payload.orderId);
-    } catch (error: unknown) {
-      this.logger.error(
-        `Dispatch search failed for ${payload.orderId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.logger.error('Dispatch search failed.');
     }
   }
 
@@ -319,8 +317,8 @@ export class DispatchService {
         bodyFa: `پیشنهاد اجرای سفارش ${orderNumber} برای شما ارسال شد.`,
         data,
       });
-    } catch (error) {
-      this.logger.warn(`Dispatch notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.warn('Dispatch notification failed.');
     }
   }
 
@@ -407,8 +405,8 @@ export class DispatchService {
     } finally {
       try {
         await this.redis.releaseOrderLock(offer.orderId, lock.token);
-      } catch (error) {
-        this.logger.warn(`Dispatch lock release failed: ${error instanceof Error ? error.message : String(error)}`);
+      } catch {
+        this.logger.warn('Dispatch lock release failed.');
       }
     }
 
@@ -426,8 +424,8 @@ export class DispatchService {
         titleFa: 'تکنسین شما انتخاب شد', bodyFa: `برای سفارش ${offer.order.orderNumber} تکنسین اختصاص یافت.`,
         data: { orderId: offer.orderId, state: toState },
       });
-    } catch (error) {
-      this.logger.warn(`Assignment notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.warn('Assignment notification failed.');
     }
     return { orderId: offer.orderId, state: toState, offerId };
   }

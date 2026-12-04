@@ -92,8 +92,10 @@ describePostgres('Phase 12C — Customer Properties, Spatial Media & Role Access
       const branchAdminBUser = await db.user.create({ data: { phone: `${tag}-bb`, role: 'BRANCH_ADMIN', status: 'ACTIVE' } });
       const superAdminUser = await db.user.create({ data: { phone: `${tag}-sa`, role: 'SUPER_ADMIN', status: 'ACTIVE' } });
 
-      const def = await db.serviceDefinition.create({
-        data: { key: 'CCTV', titleFa: 'دوربین', pillar: 'MONITORING', supportedLocationTypes: ['APARTMENT'], uiSchema: {}, pricingSchema: {} },
+      const def = await db.serviceDefinition.upsert({
+        where: { key: 'CCTV' },
+        update: {},
+        create: { key: 'CCTV', titleFa: 'دوربین', pillar: 'MONITORING', supportedLocationTypes: ['APARTMENT'], uiSchema: {}, pricingSchema: {} },
       });
 
       const order = await db.serviceOrder.create({

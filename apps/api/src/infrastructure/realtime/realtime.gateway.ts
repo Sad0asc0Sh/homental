@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
   OnGatewayConnection,
@@ -10,7 +9,7 @@ import {
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '@infra/prisma/prisma.service';
 import { RealtimeService } from './realtime.service';
-import type { Server, Socket } from 'socket.io';
+import type { Namespace, Socket } from 'socket.io';
 
 interface SocketUser {
   id: string;
@@ -24,15 +23,10 @@ interface SocketUser {
  * immediately. Every authenticated socket auto-joins `user:{userId}`;
  * `join_order` verifies visibility before joining `order:{orderId}`.
  */
-@WebSocketGateway({
-  namespace: '/dispatch',
-  cors: { origin: true, credentials: true }, // Next.js frontends (localhost:3001, localhost:3002) must handshake cleanly
-})
+@WebSocketGateway({ namespace: '/dispatch' })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
-  private readonly logger = new Logger(RealtimeGateway.name);
-
   @WebSocketServer()
-  server: Server | undefined;
+  server: Namespace | undefined;
 
   constructor(
     private readonly jwtService: JwtService,
@@ -41,18 +35,21 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {}
 
   afterInit(): void {
-    if (this.server) {
-      this.realtimeService.registerServer(this.server);
-    }
+    if (!this.server) return;
+    this.server.use(async (client, next) => {
+      const user = await this.authenticate(client);
+      if (!user) {
+        next(new Error('Unauthorized'));
+        return;
+      }
+      client.data['user'] = user;
+      next();
+    });
+    this.realtimeService.registerServer(this.server);
   }
 
   async handleConnection(client: Socket): Promise<void> {
-    const user = await this.authenticate(client);
-    if (!user) {
-      client.disconnect(true);
-      return;
-    }
-    client.data['user'] = user;
+    const user = client.data['user'] as SocketUser;
     await client.join(`user:${user.id}`);
   }
 
@@ -67,7 +64,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ): Promise<{ event: string; data: { joined: boolean; orderId?: string } }> {
     const user = client.data['user'] as SocketUser | undefined;
     const orderId = payload?.orderId;
-    if (!user || !orderId) {
+    if (!user || typeof orderId !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(orderId)) {
       return { event: 'join_order', data: { joined: false } };
     }
     const allowed = await this.canJoinOrder(user, orderId);
@@ -104,7 +101,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   private async canJoinOrder(user: SocketUser, orderId: string): Promise<boolean> {
-    const order = await this.prisma.serviceOrder.findUnique({ where: { id: orderId } });
+    const order = await this.prisma.serviceOrder.findUnique({
+      where: { id: orderId },
+      select: { customerId: true, technicianId: true, branchId: true },
+    });
     if (!order) return false;
     if (user.role === UserRole.SUPER_ADMIN) return true;
     if (user.role === UserRole.CUSTOMER) return order.customerId === user.id;

@@ -149,6 +149,7 @@ export class WarrantyService {
     if (dto.defaultPasswordsChanged !== true || dto.technicianAccessRevoked !== true) {
       throw new BadRequestException('تأیید تغییر رمزهای پیش‌فرض و حذف دسترسی نصاب برای تحویل کار الزامی است.');
     }
+    this.notificationsService.assertSmsAvailable();
 
     const otp = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const salt = randomBytes(16).toString('hex');
@@ -206,7 +207,8 @@ export class WarrantyService {
       type: 'HANDOVER_OTP',
       channel: 'SMS',
       titleFa: 'کد تحویل سفارش',
-      bodyFa: `کد تحویل سفارش ${order.orderNumber}: ${otp}\nاین کد را به تکنسین اعلام کنید.`,
+      bodyFa: 'کد تحویل از طریق پیامک ارسال شد.',
+      smsBodyFa: `کد تحویل سفارش ${order.orderNumber}: ${otp}\nاین کد را به تکنسین اعلام کنید.`,
       data: { orderId: order.id },
     });
 
@@ -219,6 +221,7 @@ export class WarrantyService {
 
   async resendHandoverOtp(actor: AuthenticatedUser, orderId: string) {
     const order = await this.requireAssignedOrder(actor, orderId, OrderState.HANDOVER_OTP_PENDING);
+    this.notificationsService.assertSmsAvailable();
     if (order.handoverAttempts >= MAX_HANDOVER_ATTEMPTS) {
       throw new BadRequestException({
         statusCode: 400,
@@ -253,7 +256,8 @@ export class WarrantyService {
       type: 'HANDOVER_OTP',
       channel: 'SMS',
       titleFa: 'کد جدید تحویل سفارش',
-      bodyFa: `کد جدید تحویل سفارش ${order.orderNumber}: ${otp}`,
+      bodyFa: 'کد تحویل از طریق پیامک ارسال شد.',
+      smsBodyFa: `کد جدید تحویل سفارش ${order.orderNumber}: ${otp}`,
       data: { orderId: order.id },
     });
 

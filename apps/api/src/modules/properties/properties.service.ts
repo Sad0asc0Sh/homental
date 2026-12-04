@@ -347,7 +347,6 @@ export class PropertiesService {
         storageKey,
         mimeType: normalizedMime,
         sizeBytes,
-        publicUrl: presigned.publicUrl,
       },
     });
 
@@ -367,7 +366,7 @@ export class PropertiesService {
   ) {
     await this.requireOwnedProperty(actor, propertyId);
     const asset = await this.prisma.propertyMediaAsset.findFirst({
-      where: { id: assetId, propertyId },
+      where: { id: assetId, propertyId, uploadedByUserId: actor.id },
     });
     if (!asset) {
       throw new NotFoundException('فایل رسانه مورد نظر یافت نشد.');
@@ -380,12 +379,13 @@ export class PropertiesService {
       asset.status === PropertyAssetStatus.READY || asset.status === PropertyAssetStatus.PROCESSING
         ? asset.status
         : MEDIA_UPLOAD_RULES[asset.kind].completeStatus;
+    const publicUrl = await this.storageProvider.completeUpload(asset);
 
     return this.prisma.propertyMediaAsset.update({
       where: { id: asset.id },
       data: {
         status: targetStatus,
-        publicUrl: asset.publicUrl ?? this.storageProvider.resolvePublicUrl(asset.storageKey),
+        publicUrl,
         ...(dto.spatialMetadataJson !== undefined
           ? { spatialMetadataJson: toJsonInput(dto.spatialMetadataJson) }
           : {}),

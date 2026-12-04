@@ -157,7 +157,7 @@ describePostgres('Phase 11A managed orders on PostgreSQL', () => {
           orderLockKey: (id: string) => `dispatch:order:lock:${id}`,
         } },
         { provide: AppConfigService, useValue: { isProduction: false, otpDevEcho: true } },
-        { provide: NotificationsService, useValue: { send: jest.fn() } },
+        { provide: NotificationsService, useValue: { send: jest.fn(), assertSmsAvailable: jest.fn() } },
         { provide: RealtimeService, useValue: { emitToOrder: jest.fn(), emitToUser } },
       ],
     }).overrideGuard(JwtAuthGuard).useValue({

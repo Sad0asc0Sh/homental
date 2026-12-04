@@ -292,8 +292,8 @@ export class SupplierCasesService {
     try {
       await this.notifications.send({ userId, type: 'GENERIC', titleFa, bodyFa: row.caseNumber,
         data: { caseId: row.id, caseType: row.type, status: row.status } });
-    } catch (error) {
-      this.logger.warn(`Supplier case notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.warn('Supplier case notification failed.');
     }
   }
 }

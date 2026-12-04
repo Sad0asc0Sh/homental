@@ -16,6 +16,8 @@ export interface SendNotificationInput {
   titleFa: string;
   bodyFa: string;
   channel?: NotificationChannel;
+  /** Sent to the SMS transport only. Inbox and realtime events use bodyFa. */
+  smsBodyFa?: string;
   data?: Record<string, unknown>;
 }
 
@@ -35,12 +37,26 @@ export class NotificationsService {
     private readonly redis: RedisService,
   ) {}
 
+  assertSmsAvailable(): void {
+    this.smsProvider.assertAvailable?.();
+  }
+
   /**
-   * Persists the notification, dispatches SMS when requested and publishes a
+   * Dispatches SMS when requested, persists the inbox entry and publishes a
    * BigInt-safe realtime event on `notifications:user:{userId}` — the channel
    * the Task 6 Socket.io bridge subscribes to (Invariant 13).
    */
   async send(input: SendNotificationInput): Promise<Notification> {
+    if (input.channel === 'SMS') {
+      this.assertSmsAvailable();
+      const user = await this.prisma.user.findUnique({
+        where: { id: input.userId },
+        select: { phone: true },
+      });
+      if (!user) throw new NotFoundException('گیرنده پیامک یافت نشد.');
+      await this.smsProvider.sendSms({ phone: user.phone, message: `${input.titleFa}\n${input.smsBodyFa ?? input.bodyFa}` });
+    }
+
     const notification = await this.prisma.notification.create({
       data: {
         userId: input.userId,
@@ -52,19 +68,6 @@ export class NotificationsService {
         sentAt: new Date(),
       },
     });
-
-    if (notification.channel === 'SMS') {
-      const user = await this.prisma.user.findUnique({
-        where: { id: input.userId },
-        select: { phone: true },
-      });
-      if (user) {
-        await this.smsProvider.sendSms({
-          phone: user.phone,
-          message: `${input.titleFa}\n${input.bodyFa}`,
-        });
-      }
-    }
 
     await this.redis.publish(`notifications:user:${input.userId}`, {
       id: notification.id,
@@ -89,7 +92,12 @@ export class NotificationsService {
       this.prisma.notification.count({ where: { userId } }),
       this.prisma.notification.count({ where: { userId, readAt: null } }),
     ]);
-    return { items, total, unreadCount, page, limit };
+    return {
+      items: items.map((item) => item.type === 'HANDOVER_OTP'
+        ? { ...item, bodyFa: 'کد تحویل از طریق پیامک ارسال شد.' }
+        : item),
+      total, unreadCount, page, limit,
+    };
   }
 
   async markRead(userId: string, notificationId: string): Promise<{ read: true }> {

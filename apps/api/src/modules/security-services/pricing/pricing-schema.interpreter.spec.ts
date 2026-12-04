@@ -6,6 +6,14 @@ import { PricingSchemaInterpreter } from './pricing-schema.interpreter';
 
 const interpreter = new PricingSchemaInterpreter(new JsonLogicEvaluator());
 
+it('rounds complexity adjustments exactly after Toman totals exceed the safe integer range', () => {
+  const result = interpreter.interpret({
+    serviceKey: 'CCTV', supplyMode: SupplyMode.INSTALL_ONLY, config: {},
+    pricingSchema: { labor: { perUnit: [{ qty: 3, perUnitAmount: 4_000_000_000_000_001 }], complexity: [{ multiplier: 1.5 }] } },
+  });
+  expect(result.laborSubtotal).toBe(18_000_000_000_000_005n);
+});
+
 function schemaOf(key: string): unknown {
   const definition = serviceDefinitions.find((d) => d.key === key);
   if (!definition) throw new Error(`${key} seed missing`);

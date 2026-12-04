@@ -207,7 +207,7 @@ function OrderBridge() {
   const setSelectedOrderId = useAdvisorStore((s) => s.setSelectedOrderId);
   const [authOpen, setAuthOpen] = useState(false);
   const [defaultCityId, setDefaultCityId] = useState('');
-  const { properties: savedProperties, selectedProperty, selectLocation } = useSavedLocations();
+  const { properties: savedProperties, selectedProperty, selectLocation, failed: savedLocationsFailed } = useSavedLocations();
   const selectedPropertyId = selectedProperty?.id;
   const cityId = selectedProperty?.cityId ?? defaultCityId;
   const [editedAddress, setEditedAddress] = useState<{ propertyId?: string; text: string } | null>(null);
@@ -318,6 +318,7 @@ function OrderBridge() {
           مدیریت املاک من
         </Link>
       </h2>
+      {savedLocationsFailed ? <p role="status" className="text-xs text-slate-600">دریافت مکان‌های ذخیره‌شده ممکن نشد.</p> : null}
       {savedProperties.length > 0 ? (
         <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
           <label htmlFor="order-property" className="flex items-center gap-1.5 text-xs font-bold text-slate-700">

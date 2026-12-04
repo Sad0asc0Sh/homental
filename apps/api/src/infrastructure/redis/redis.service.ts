@@ -161,11 +161,11 @@ export class RedisService implements OnApplicationShutdown {
     this.command = new Redis(this.config.redisUrl, options);
     this.subscriber = new Redis(this.config.redisUrl, options);
     // 'error' MUST be handled or a down Redis crashes the process.
-    this.command.on('error', (error: Error) =>
-      this.logger.error(`Redis command client error: ${error.message}`),
+    this.command.on('error', () =>
+      this.logger.error('Redis command client failed.'),
     );
-    this.subscriber.on('error', (error: Error) =>
-      this.logger.error(`Redis subscriber client error: ${error.message}`),
+    this.subscriber.on('error', () =>
+      this.logger.error('Redis subscriber client failed.'),
     );
     // ONE central 'message' listener: signature is (receivedChannel, message).
     this.subscriber.on('message', (receivedChannel: string, message: string) => {
@@ -275,16 +275,12 @@ export class RedisService implements OnApplicationShutdown {
       let payload: T;
       try {
         payload = JSON.parse(message) as T;
-      } catch (error: unknown) {
-        this.logger.warn(
-          `Dropping malformed pub/sub message on "${channel}": ${error instanceof Error ? error.message : String(error)}`,
-        );
+      } catch {
+        this.logger.warn('Discarded a malformed Redis pub/sub message.');
         return;
       }
-      void Promise.resolve(handler(payload)).catch((error: unknown) =>
-        this.logger.error(
-          `Pub/sub handler for "${channel}" failed: ${error instanceof Error ? error.message : String(error)}`,
-        ),
+      void Promise.resolve(handler(payload)).catch(() =>
+        this.logger.error('Redis pub/sub handler failed.'),
       );
     };
     this.pubSub.register(channel, wrapped);
@@ -307,10 +303,8 @@ export class RedisService implements OnApplicationShutdown {
   ): Promise<void> {
     await this.waitForSubscriber();
     const wrapped = (channel: string, message: string): void => {
-      void Promise.resolve(handler(channel, message)).catch((error: unknown) =>
-        this.logger.error(
-          `Pub/sub pattern handler for "${pattern}" failed: ${error instanceof Error ? error.message : String(error)}`,
-        ),
+      void Promise.resolve(handler(channel, message)).catch(() =>
+        this.logger.error('Redis pub/sub pattern handler failed.'),
       );
     };
     this.pubSub.registerPattern(pattern, wrapped);

@@ -6,6 +6,14 @@ const validEnv = {
   JWT_ACCESS_SECRET: 'unit-test-access-secret-0123456789abcdef',
   JWT_REFRESH_SECRET: 'unit-test-refresh-secret-0123456789abcde',
 };
+const productionEnv = {
+  ...validEnv,
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://fixture:fixture-isolated-password@postgres:5432/fixture',
+  CORS_ORIGINS: 'https://customer.example.invalid, https://partners.example.invalid',
+  JWT_ACCESS_SECRET: 'fixture-signing-key-for-access-token-only',
+  JWT_REFRESH_SECRET: 'fixture-signing-key-for-refresh-token-only',
+};
 
 describe('loadEnv', () => {
   it('applies defaults for optional variables', () => {
@@ -64,5 +72,24 @@ describe('loadEnv', () => {
   it('allows OTP_DEV_ECHO outside production', () => {
     const env = loadEnv({ ...validEnv, NODE_ENV: 'development', OTP_DEV_ECHO: 'true' });
     expect(env.OTP_DEV_ECHO).toBe(true);
+  });
+
+  it('accepts explicit production credentials, distinct signing keys, and HTTPS origins', () => {
+    expect(loadEnv(productionEnv).NODE_ENV).toBe('production');
+  });
+
+  it.each([
+    ['JWT_ACCESS_SECRET', undefined],
+    ['JWT_ACCESS_SECRET', 'homental-docker-access-secret-change-me-32chars'],
+    ['JWT_REFRESH_SECRET', 'dev-refresh-secret-change-me-0123456789abcdef'],
+    ['JWT_REFRESH_SECRET', productionEnv.JWT_ACCESS_SECRET],
+    ['DATABASE_URL', validEnv.DATABASE_URL],
+    ['DATABASE_URL', validEnv.DATABASE_URL.replace('homental_dev', '%68omental_dev')],
+    ['DATABASE_URL', 'postgresql://postgres/fixture'],
+    ['CORS_ORIGINS', undefined],
+    ['CORS_ORIGINS', '*'],
+    ['CORS_ORIGINS', 'http://localhost:3001'],
+  ])('rejects an unsafe production %s', (key, value) => {
+    expect(() => loadEnv({ ...productionEnv, [key]: value })).toThrow(new RegExp(key));
   });
 });

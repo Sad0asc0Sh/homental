@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -14,11 +14,20 @@ import {
 } from 'class-validator';
 import { PropertyAssetKind, PropertyType } from '@prisma/client';
 
+function trimText(value: unknown) {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function parseCoordinate(value: unknown) {
+  return typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+}
+
 export class CreatePropertyDto {
   @IsOptional()
   @IsUUID()
   cityId?: string;
 
+  @Transform(({ value }) => trimText(value))
   @IsString()
   @Length(2, 120)
   title!: string;
@@ -26,17 +35,18 @@ export class CreatePropertyDto {
   @IsIn(Object.values(PropertyType))
   propertyType!: PropertyType;
 
+  @Transform(({ value }) => trimText(value))
   @IsString()
   @Length(5, 500)
   address!: string;
 
-  @Type(() => Number)
+  @Transform(({ value }) => parseCoordinate(value))
   @IsNumber()
   @Min(-90)
   @Max(90)
   lat!: number;
 
-  @Type(() => Number)
+  @Transform(({ value }) => parseCoordinate(value))
   @IsNumber()
   @Min(-180)
   @Max(180)
@@ -58,29 +68,31 @@ export class UpdatePropertyDto {
   @IsUUID()
   cityId?: string | null;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => trimText(value))
   @IsString()
   @Length(2, 120)
   title?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsIn(Object.values(PropertyType))
   propertyType?: PropertyType;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => trimText(value))
   @IsString()
   @Length(5, 500)
   address?: string;
 
-  @IsOptional()
-  @Type(() => Number)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => parseCoordinate(value))
   @IsNumber()
   @Min(-90)
   @Max(90)
   lat?: number;
 
-  @IsOptional()
-  @Type(() => Number)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => parseCoordinate(value))
   @IsNumber()
   @Min(-180)
   @Max(180)

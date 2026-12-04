@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  images: { unoptimized: true },
   transpilePackages: ['@homental/shared', '@homental/api-client', '@homental/device-bridge'],
   experimental: {
     outputFileTracingRoot: path.join(__dirname, '../..'),

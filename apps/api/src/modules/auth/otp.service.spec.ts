@@ -86,7 +86,6 @@ describe('OtpService — assertConsumable (Part B #3 verify flow)', () => {
       otpCode: {
         create: jest.fn(),
         findFirst: jest.fn(),
-        update: jest.fn().mockResolvedValue({}),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     } as unknown as PrismaService;
@@ -123,13 +122,14 @@ describe('OtpService — assertConsumable (Part B #3 verify flow)', () => {
       phone: PHONE,
       codeHash: `${salt}:${scryptSync('999999', salt, 32).toString('hex')}`,
       attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
     };
     (prisma.otpCode.findFirst as jest.Mock).mockResolvedValue(record);
 
     await expect(service.assertConsumable(PHONE, '123456')).rejects.toThrow(HttpException);
-    expect(prisma.otpCode.update).toHaveBeenCalledWith({
-      where: { id: 'otp1' },
-      data: { attempts: 1 },
+    expect(prisma.otpCode.updateMany).toHaveBeenCalledWith({
+      where: { id: 'otp1', consumedAt: null, expiresAt: { gt: expect.any(Date) }, attempts: { lt: 5 } },
+      data: { attempts: { increment: 1 } },
     });
   });
 
@@ -142,21 +142,30 @@ describe('OtpService — assertConsumable (Part B #3 verify flow)', () => {
       phone: PHONE,
       codeHash: `${salt}:${scryptSync('999999', salt, 32).toString('hex')}`,
       attempts: 4, // one more failure hits max (5)
+      expiresAt: new Date(Date.now() + 60_000),
     };
     (prisma.otpCode.findFirst as jest.Mock).mockResolvedValue(record);
 
     await expect(service.assertConsumable(PHONE, '123456')).rejects.toThrow(HttpException);
-    expect(prisma.otpCode.update).toHaveBeenCalledWith({
-      where: { id: 'otp2' },
-      data: { attempts: 5, consumedAt: expect.any(Date) },
+    expect(prisma.otpCode.updateMany).toHaveBeenCalledWith({
+      where: { id: 'otp2', consumedAt: null, expiresAt: { gt: expect.any(Date) }, attempts: { lt: 5 } },
+      data: { attempts: { increment: 1 } },
     });
   });
 
   it('blocks verification when the attempt counter is already exhausted', async () => {
     const { service, prisma } = buildVerifiedService();
-    (prisma.otpCode.findFirst as jest.Mock).mockResolvedValue({ id: 'otp3', attempts: 5 });
+    (prisma.otpCode.findFirst as jest.Mock).mockResolvedValue({ id: 'otp3', attempts: 5, expiresAt: new Date(Date.now() + 60_000) });
     await expect(service.assertConsumable(PHONE, '123456')).rejects.toThrow(/بیش از حد مجاز/);
-    expect(prisma.otpCode.update).not.toHaveBeenCalled();
+    expect(prisma.otpCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a consumed latest OTP without querying older codes', async () => {
+    const { service, prisma } = buildVerifiedService();
+    (prisma.otpCode.findFirst as jest.Mock).mockResolvedValue({ consumedAt: new Date() });
+    await expect(service.assertConsumable(PHONE, '123456')).rejects.toThrow(/منقضی شده/);
+    expect(prisma.otpCode.findFirst).toHaveBeenCalledTimes(1);
+    expect(prisma.otpCode.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { phone: PHONE, purpose: 'LOGIN' } }));
   });
 
   it('rejects when there is no unconsumed, unexpired OTP for the phone', async () => {
@@ -173,7 +182,7 @@ describe('OtpService — assertConsumable (Part B #3 verify flow)', () => {
     const tx = { otpCode: { updateMany: prisma.otpCode.updateMany as jest.Mock } };
     await expect(service.consumeInTransaction(tx as never, 'otp1')).resolves.toBeUndefined();
     expect(prisma.otpCode.updateMany).toHaveBeenCalledWith({
-      where: { id: 'otp1', consumedAt: null },
+      where: { id: 'otp1', consumedAt: null, expiresAt: { gt: expect.any(Date) }, attempts: { lt: 5 } },
       data: { consumedAt: expect.any(Date) },
     });
   });

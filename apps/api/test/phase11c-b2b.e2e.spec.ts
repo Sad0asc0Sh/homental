@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import type { User } from '@prisma/client';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { AppConfigService } from '@config/app-config.service';
 import { BigIntSerializerInterceptor } from '@common/interceptors/bigint-serializer.interceptor';
 import type { AuthenticatedRequest, AuthenticatedUser } from '@common/types/authenticated-user';
 import { PrismaService } from '@infra/prisma/prisma.service';
@@ -124,7 +125,11 @@ describePostgres('Phase 11C B2B procurement on PostgreSQL', () => {
     f = await fixtures(db);
     const module = await Test.createTestingModule({
       controllers: [B2BSupplyController, WalletController],
-      providers: [{ provide: B2BSupplyService, useValue: b2b }, { provide: WalletEscrowService, useValue: wallet }],
+      providers: [
+        { provide: B2BSupplyService, useValue: b2b },
+        { provide: WalletEscrowService, useValue: wallet },
+        { provide: AppConfigService, useValue: { isProduction: false } },
+      ],
     }).overrideGuard(JwtAuthGuard).useValue({
       canActivate(context: ExecutionContext) {
         const request = context.switchToHttp().getRequest<AuthenticatedRequest>();

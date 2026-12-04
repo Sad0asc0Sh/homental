@@ -103,6 +103,8 @@ export class WalletEscrowService {
     }
     return this.prisma.$transaction(async (db) => {
       const wallet = await this.requireWalletByOwner(db, params.ownerType, params.ownerId);
+      // A concurrent replay must see the committed posting before it can credit this wallet.
+      await db.$queryRaw`SELECT "id" FROM "Wallet" WHERE "id" = ${wallet.id}::uuid FOR UPDATE`;
       const existing = await db.walletTransaction.findUnique({
         where: { idempotencyKey: params.idempotencyKey },
       });

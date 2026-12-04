@@ -10,7 +10,7 @@ function createHost(): { host: ArgumentsHost; status: jest.Mock; json: jest.Mock
   const host = {
     switchToHttp: () => ({
       getResponse: () => response,
-      getRequest: () => ({ method: 'POST', url: '/api/v1/auth/otp/verify' }),
+      getRequest: () => ({ method: 'POST', path: '/api/v1/auth/otp/verify' }),
     }),
   } as unknown as ArgumentsHost;
   return { host, status, json };

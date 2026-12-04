@@ -341,8 +341,8 @@ export class MeteredAdjustmentsService {
         userId, type: 'ORDER_STATUS_CHANGED', titleFa: 'اصلاح متراژ سفارش', bodyFa: statusMessage,
         data: recipient === 'CUSTOMER' ? customerData : technicianData,
       });
-    } catch (error) {
-      this.logger.warn(`Metered adjustment notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.warn('Metered adjustment notification failed.');
     }
   }
 }

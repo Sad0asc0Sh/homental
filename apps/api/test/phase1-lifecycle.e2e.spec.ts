@@ -618,7 +618,7 @@ describe('PHASE 1 — full lifecycle e2e (Catalog → … → Review → Claim)'
   } as unknown as DynamicFactorsService;
   const pricing = new PricingService(prisma, new PricingSchemaInterpreter(evaluator), factorsStub);
   const advisory = new AdvisoryService(prisma, evaluator, pricing);
-  const notifications = { send: jest.fn().mockResolvedValue({}) } as unknown as NotificationsService & { send: jest.Mock };
+  const notifications = { send: jest.fn().mockResolvedValue({}), assertSmsAvailable: jest.fn() } as unknown as NotificationsService & { send: jest.Mock };
   const realtime = { emitToUser: jest.fn(), emitToOrder: jest.fn() } as unknown as RealtimeService & { emitToUser: jest.Mock; emitToOrder: jest.Mock };
   const walletEscrow = new WalletEscrowService(prisma);
   const config = { isProduction: false, otpDevEcho: true } as unknown as AppConfigService;

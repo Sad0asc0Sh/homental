@@ -5,7 +5,7 @@
 
 ## 1. What Homental is
 
-A production-grade **npm workspaces Monorepo** (NestJS + Prisma Modular Monolith API
+An **npm workspaces monorepo** (NestJS + Prisma Modular Monolith API
 + two Next.js 14 RTL Persian frontends + shared packages) starting as a Smart Security
 Advisor & Snapp-like dispatch platform in **Mashhad**, designed to grow into a
 multi-city Super-App (branches, verified second-hand goods, hourly space booking)
@@ -50,7 +50,8 @@ multi-city Super-App (branches, verified second-hand goods, hourly space booking
 homental/
 ├── package.json                  npm workspaces coordinator (apps/*, packages/*)
 ├── tsconfig.base.json            Shared strict TypeScript baseline
-├── docker-compose.yml            postgres + redis (+ fullstack profile: api, customer, partners)
+├── docker-compose.yml            Loopback development stack (+ fullstack profile)
+├── docker-compose.prod.yml       Private data network, migration service and runtime images
 ├── apps/
 │   ├── api/                      NestJS + Prisma modular monolith (:3000) + Dockerfile
 │   │   ├── prisma/               schema.prisma (PostGIS), seed.ts, 5 migrations
@@ -109,6 +110,8 @@ imports between them (enforced by `apps/api/test/phase11c-boundaries.spec.ts`).
 
 ## 5. Verification bar
 
-Every milestone ends with: `prisma:validate` ✅, `build:all` ✅, `lint:all` ✅,
-`typecheck:packages` ✅, `test:api` ✅, and (when infra is available) `prisma:deploy` + seed idempotency (`seed ×2`) +
-`GET /health`.
+Every milestone runs Prisma validation and generation, shared package type
+checks, lint, the three application builds and the API unit suite. CI migrates
+disposable PostGIS databases and runs the integration and E2E suites with
+Redis. The Phase 13A audit records the seed replay, health, Docker and
+production-provider checks separately.

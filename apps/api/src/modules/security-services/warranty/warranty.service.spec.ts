@@ -170,7 +170,7 @@ function buildService(options?: {
     holdEscrow: jest.fn(),
     refundEscrow: jest.fn(),
   } as unknown as WalletEscrowService;
-  const notificationsService = { send: jest.fn().mockResolvedValue({}) } as unknown as NotificationsService;
+  const notificationsService = { send: jest.fn().mockResolvedValue({}), assertSmsAvailable: jest.fn() } as unknown as NotificationsService;
   const realtimeService = { emitToOrder: jest.fn(), emitToUser: jest.fn() } as unknown as RealtimeService;
   const config = { isProduction: false, otpDevEcho: true } as unknown as AppConfigService;
   const redis = {

@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
 import { PrismaExceptionFilter } from '@common/filters/prisma-exception.filter';
 import { BigIntSerializerInterceptor } from '@common/interceptors/bigint-serializer.interceptor';
 import { AppConfigService } from '@config/app-config.service';
+import { RealtimeIoAdapter } from '@infra/realtime/realtime-io.adapter';
 import { AppModule } from '../app.module';
 
 /**
@@ -14,11 +15,12 @@ import { AppModule } from '../app.module';
  * middleware, OpenAPI docs, graceful shutdown). main.ts stays a thin shell.
  */
 export async function bootstrap(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'], abortOnError: false });
   const config = app.get(AppConfigService);
 
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: true });
+  app.useWebSocketAdapter(new RealtimeIoAdapter(app, config.corsOrigins));
 
   app.useGlobalPipes(
     new ValidationPipe({

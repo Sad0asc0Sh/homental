@@ -3,7 +3,7 @@ import type { OrderAddon, OrderPriceRevision, Prisma, ServiceOrder } from '@pris
 import { z } from 'zod';
 import { serializeBigInts } from '@common/interceptors/bigint-serializer.interceptor';
 import type { WalletEscrowService } from '@modules/wallet-escrow/wallet-escrow.service';
-import { dispatchPriorityPolicy } from '../dispatch/dispatch-priority-policy';
+import { dispatchPriorityPolicy } from '@modules/admin-config/dispatch-priority-policy';
 import { computeServicePackage, MANAGED_PRICING_VERSION, toSliderView } from '../pricing/managed-pricing';
 import type { PricingService } from '../pricing/pricing.service';
 

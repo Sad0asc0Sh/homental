@@ -108,10 +108,8 @@ export class DynamicFactorsService {
               )
             ).length
           : await this.redis.countOnlineTechs(citySlug);
-    } catch (error: unknown) {
-      this.logger.warn(
-        `Surge degraded to 1.0 (Redis unreachable): ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.logger.warn('Surge degraded to 1.0 because Redis is unreachable.');
       return {
         multiplier: config.minMultiplier,
         activeTechs: 0,

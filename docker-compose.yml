@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: homental_dev
       POSTGRES_DB: homental
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     volumes:
       - homental_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
     image: redis:7-alpine
     container_name: homental-redis
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
     volumes:
       - homental_redisdata:/data
     healthcheck:
@@ -34,6 +34,10 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      target: builder
+    user: node
+    working_dir: /app/apps/api
+    command: ['sh', '-c', '/app/node_modules/.bin/prisma migrate deploy && exec node dist/main.js']
     container_name: homental-api
     depends_on:
       postgres:
@@ -41,20 +45,20 @@ services:
       redis:
         condition: service_healthy
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
+      NODE_ENV: development
       PORT: 3000
       DATABASE_URL: postgresql://homental:homental_dev@postgres:5432/homental
       REDIS_URL: redis://redis:6379
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://localhost:3002}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://localhost:3002,http://127.0.0.1:3001,http://127.0.0.1:3002}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-homental-docker-access-secret-change-me-32chars}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-homental-docker-refresh-secret-change-me-32chars}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-120}
       OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
-      OTP_DEV_ECHO: ${OTP_DEV_ECHO:-false}
+      OTP_DEV_ECHO: ${OTP_DEV_ECHO:-true}
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     healthcheck:
       test:
         [
@@ -82,7 +86,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - '3001:3001'
+      - '127.0.0.1:3001:3001'
 
   partners:
     profiles: ['fullstack']
@@ -98,7 +102,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - '3002:3002'
+      - '127.0.0.1:3002:3002'
 
 volumes:
   homental_pgdata:

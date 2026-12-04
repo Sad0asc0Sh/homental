@@ -51,10 +51,9 @@ export class HealthService {
     if (result.status === 'fulfilled') {
       return { healthy: true, detail: detail(result.value) };
     }
-    const reason: unknown = result.reason;
     return {
       healthy: false,
-      error: reason instanceof Error ? reason.message : String(reason),
+      error: 'Dependency check failed.',
     };
   }
 }

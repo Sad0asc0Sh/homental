@@ -1,15 +1,19 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Post, Query, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import { UserRole, WalletOwnerType } from '@prisma/client';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import type { AuthenticatedUser } from '@common/types/authenticated-user';
+import { AppConfigService } from '@config/app-config.service';
 import { toPersonalPosting, WalletEscrowService } from './wallet-escrow.service';
 import { ListWalletTransactionsDto, TopUpDto } from './dto/wallet.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('wallet')
 export class WalletController {
-  constructor(private readonly walletEscrowService: WalletEscrowService) {}
+  constructor(
+    private readonly walletEscrowService: WalletEscrowService,
+    private readonly config: AppConfigService,
+  ) {}
 
   @Get('me')
   async me(
@@ -38,6 +42,9 @@ export class WalletController {
     // SUPER_ADMIN may adjust any wallet via ownerType/ownerId.
     const role = actor.role;
     if (role !== UserRole.SUPER_ADMIN && role !== UserRole.CUSTOMER && role !== UserRole.TECHNICIAN) throw new ForbiddenException();
+    if (this.config.isProduction) {
+      throw new ServiceUnavailableException('درگاه شارژ کیف پول در دسترس نیست.');
+    }
     const ownerType = role === UserRole.SUPER_ADMIN ? dto.ownerType ?? WalletOwnerType.CUSTOMER : role;
     const ownerId = role === UserRole.SUPER_ADMIN && dto.ownerId ? dto.ownerId : actor.id;
     const amount = BigInt(dto.amount);

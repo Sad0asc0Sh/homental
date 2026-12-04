@@ -1,6 +1,6 @@
 # Homental — npm Workspaces Monorepo (Security & Peace-of-Mind Platform)
 
-Production-grade **NestJS Modular Monolith** backend + dual **Next.js 14 RTL Persian**
+**NestJS Modular Monolith** backend + dual **Next.js 14 RTL Persian**
 frontends (`هومنتال` for customers & `هومنتال همکاران` for partners/staff) backed by shared
 workspace packages. Phase 1 pilot: Smart Security Advisor & Snapp-like Dispatch in
 **Mashhad** — designed to scale into a multi-city Super-App without rewriting the core.
@@ -18,12 +18,14 @@ workspace packages. Phase 1 pilot: Smart Security Advisor & Snapp-like Dispatch 
 
 ## Quick Start
 
+Use Node.js 24 LTS. CI and the Dockerfiles use Node.js 24.22.1.
+
 ### Option A: Local Development (Infra in Docker, Apps via npm workspaces)
 
 #### 1. Install Dependencies & Start Infrastructure (PostgreSQL+PostGIS & Redis)
 
 ```bash
-npm install
+npm ci
 npm run infra:up              # postgis/postgis:16-3.4 on :5432, redis:7-alpine on :6379
 ```
 
@@ -32,7 +34,7 @@ npm run infra:up              # postgis/postgis:16-3.4 on :5432, redis:7-alpine 
 ```bash
 cp .env.example .env          # DATABASE_URL, REDIS_URL, JWT secrets, CORS_ORIGINS, OTP_DEV_ECHO=true (dev)
 npm run prisma:generate
-npm run prisma:deploy         # apply all 4 migrations (schema + PostGIS triggers/indexes)
+npm run prisma:deploy         # apply all 5 migrations (schema + PostGIS triggers/indexes)
 npm run prisma:seed           # Mashhad city, branch, technicians, sellers, service schemas, advisory rules
 npm run dev:api               # API on http://localhost:3000 — Swagger at /docs — health at /health
 ```
@@ -47,19 +49,15 @@ npm run dev:customer          # Customer app «هومنتال» on http://localh
 npm run dev:partners          # Partners/Staff app «هومنتال همکاران» on http://localhost:3002
 ```
 
-### Option B: One-Command Full-Stack Docker (`postgres` + `redis` + `api` + `customer` + `partners`)
+### Option B — Local full-stack Docker
 
 ```bash
-# Production mode (OTP_DEV_ECHO=false by default):
 docker compose --profile fullstack up --build -d
-
-# Seed initial Mashhad data inside the running api container:
-docker compose --profile fullstack exec api sh -c "/app/node_modules/.bin/prisma db seed"
+docker compose --profile fullstack exec api npm run prisma:seed
 ```
 
-> To run the local OTP demo inside Docker without an SMS provider, pass
-> `NODE_ENV=development OTP_DEV_ECHO=true docker compose --profile fullstack up --build -d`
-> (Zod blocks `OTP_DEV_ECHO=true` whenever `NODE_ENV=production`).
+This profile binds ports to loopback and runs the API in development mode.
+It includes console SMS, simulated wallet credits, and property-media metadata fixtures.
 
 Open **http://localhost:3001** («هومنتال») → choose a location (Path 1) or browse the 3 engineering
 pillars (Path 2) → configure services (schema-driven) → watch the live readiness meter &
@@ -68,6 +66,25 @@ price range → review the Smart Brief → login with phone OTP (dev code echoed
 
 With `OTP_DEV_ECHO=true` (dev only), login codes and handover OTPs are echoed in API
 responses — Zod fails fast if enabled in production.
+
+## Production configuration
+
+Use `docker-compose.prod.yml` with a private environment file based on
+`.env.production.example`. Set distinct signing keys, the PostgreSQL user,
+password and database name, and a matching `DATABASE_URL` with an encoded
+password. Supply the public HTTPS origins and frontend build URLs. The data
+network has no host ports. The three app ports bind to loopback for a TLS
+reverse proxy. The Compose migration service validates API configuration
+and applies committed migrations before the API starts.
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+```
+
+Production returns HTTP 503 for SMS-dependent login and handover, property
+uploads, and wallet top-ups until those providers are integrated. The pilot
+seed is for development and disposable test databases. See the
+[Phase 13A audit](docs/audits/PHASE_13A_AUDIT.md) for release blockers.
 
 ## Demo Walkthrough — Five-Role Mashhad Pilot Across Both Apps
 
@@ -134,10 +151,10 @@ Seed data (after `npm run prisma:seed`) contains these Mashhad pilot phone numbe
 ├── ARCHITECTURE.md               17 locked invariants + monorepo module map
 ├── apps/
 │   ├── api/                      NestJS + Prisma Modular Monolith (:3000)
-│   │   ├── prisma/               schema.prisma (PostGIS), seed.ts, 4 migrations
+│   │   ├── prisma/               schema.prisma (PostGIS), seed.ts, 5 migrations
 │   │   ├── src/                  config, common, infrastructure, core + vertical modules
 │   │   ├── test/                 E2E & architectural boundary tests
-│   │   └── Dockerfile            Multi-stage Node 20 Alpine NestJS production image
+│   │   └── Dockerfile            Multi-stage Node 24 Alpine NestJS image
 │   ├── customer/                 Next.js 14 App Router — Customer RTL Persian UI «هومنتال» (:3001)
 │   └── partners/                 Next.js 14 App Router — Role-gated Partner & Staff UI «هومنتال همکاران» (:3002)
 └── packages/
@@ -154,9 +171,17 @@ Seed data (after `npm run prisma:seed`) contains these Mashhad pilot phone numbe
 | `npm run build:api` / `build:customer` / `build:partners` / `build:all` | Production builds per app or all apps |
 | `npm run lint:api` / `lint:customer` / `lint:partners` / `lint:all` | ESLint across workspaces |
 | `npm run typecheck:packages` | Run `tsc --noEmit` across `packages/*` |
-| `npm run test:api` | Run all 38 Jest suites sequentially (`--runInBand`) in `apps/api` |
+| `npm run test:api:unit` | Run unit and module-boundary tests without live services |
+| `npm run test:api:integration` | Run integration and E2E suites with disposable services and required URLs |
+| `npm run test:api` | Discover all API suites. Infrastructure-dependent suites require the test URLs to run |
+| `npm run test:frontend` | Run Chromium smoke tests after `npm run build:all` and `npx playwright install chromium` |
 | `npm run prisma:validate` / `generate` / `migrate` / `deploy` / `seed` | Prisma CLI targeting `apps/api/prisma/schema.prisma` |
 | `npm run infra:up` / `down` | PostgreSQL+PostGIS & Redis Docker lifecycle |
+
+The [CI workflow](.github/workflows/ci.yml) provisions independent disposable
+test databases, migrates each one, seeds the seller fixture, then runs the
+integration suite with explicit database and Redis URLs. Use the same fixture
+layout for local integration runs.
 
 ## Key Invariants (see ARCHITECTURE.md for the full 17)
 

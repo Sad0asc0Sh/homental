@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:20-alpine AS deps
+FROM node:24.22.1-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json ./apps/api/package.json
@@ -9,12 +9,9 @@ COPY apps/partners/package.json ./apps/partners/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 COPY packages/device-bridge/package.json ./packages/device-bridge/package.json
-RUN npm ci --workspace=apps/customer --include-workspace-root
+RUN npm ci --workspace=apps/customer --no-audit --no-fund
 
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json tsconfig.base.json ./
+FROM deps AS builder
 COPY packages ./packages
 COPY apps/customer ./apps/customer
 RUN mkdir -p apps/customer/public
@@ -29,7 +26,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build --workspace=apps/customer
 
-FROM node:20-alpine AS runner
+FROM node:24.22.1-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001

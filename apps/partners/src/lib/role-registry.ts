@@ -91,7 +91,7 @@ export const PARTNER_ROLE_REGISTRY: Record<PartnerRole, PartnerRoleConfig> = {
     badgeClassName: ROLE_METADATA.BRANCH_ADMIN.badgeClassName,
     defaultRoute: '/branch',
     defaultFieldMode: 'light',
-    allowedPrefixes: ['/branch'],
+    allowedPrefixes: ['/branch', '/wallet'],
     navItems: [
       {
         href: '/branch',

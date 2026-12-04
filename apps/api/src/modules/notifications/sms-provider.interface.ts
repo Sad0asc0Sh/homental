@@ -5,7 +5,8 @@ export interface SmsMessage {
   message: string;
 }
 
-/** Pluggable SMS transport — swap DevConsoleSmsProvider for Kavenegar/SMS.ir in production. */
+/** The transport can reject a known outage before callers create OTP state. */
 export interface SmsProvider {
+  assertAvailable?(): void;
   sendSms(message: SmsMessage): Promise<void>;
 }

@@ -1743,6 +1743,9 @@ async function seedManagedEconomics(cityId: string, branchId: string): Promise<v
 }
 
 async function main() {
+  if (process.env['NODE_ENV'] === 'production') {
+    throw new Error('The Mashhad demo seed is only available outside production.');
+  }
   console.log('🌱 Seeding Homental (pilot: Mashhad)...');
 
   // 1) Branch admin → City → Branch (MUST run first on a fresh database)

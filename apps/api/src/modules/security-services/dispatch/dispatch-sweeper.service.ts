@@ -31,10 +31,8 @@ export class DispatchSweeperService implements OnModuleInit, OnModuleDestroy {
       // with an unhandled promise rejection (Node 20+ default behavior).
       if (this.sweeping) return;
       this.sweeping = true;
-      void this.expireStaleOffers().catch((error: unknown) => {
-        this.logger.error(
-          `Sweeper run failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+      void this.expireStaleOffers().catch(() => {
+        this.logger.error('Dispatch sweeper run failed.');
       }).finally(() => { this.sweeping = false; });
     }, SWEEPER_INTERVAL_MS);
     this.intervalRef.unref?.();

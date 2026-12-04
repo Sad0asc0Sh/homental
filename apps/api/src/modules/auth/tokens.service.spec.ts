@@ -28,15 +28,14 @@ const fakeUser = {
 
 function buildService() {
   const jwtService = new JwtService({ secret: ACCESS_SECRET });
+  const refreshSession = {
+    create: jest.fn().mockResolvedValue({}),
+    findUnique: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+  };
   const prisma = {
-    refreshSession: {
-      create: jest.fn().mockResolvedValue({}),
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 3 }),
-    },
-    $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+    refreshSession,
+    $transaction: jest.fn(async (run: (tx: { refreshSession: typeof refreshSession }) => Promise<unknown>) => run({ refreshSession })),
   } as unknown as PrismaService;
   const config = {
     jwtAccessSecret: ACCESS_SECRET,
@@ -94,8 +93,8 @@ describe('TokensService — strict rotation (Part B #3)', () => {
 
     const result = await service.rotate(oldToken, '10.0.0.2');
 
-    expect(prisma.refreshSession.update).toHaveBeenCalledWith({
-      where: { id: 's1' },
+    expect(prisma.refreshSession.updateMany).toHaveBeenCalledWith({
+      where: { id: 's1', revokedAt: null, expiresAt: { gt: expect.any(Date) }, user: { status: 'ACTIVE' } },
       data: { revokedAt: expect.any(Date) },
     });
     const createArgs = (prisma.refreshSession.create as jest.Mock).mock.calls[0][0] as {
@@ -182,7 +181,7 @@ describe('TokensService — strict rotation (Part B #3)', () => {
         where: { userId: 'u1', revokedAt: null },
         data: { revokedAt: expect.any(Date) },
       });
-      expect(prisma.refreshSession.update).not.toHaveBeenCalled(); // no rotation
+      expect(prisma.refreshSession.create).not.toHaveBeenCalled();
     },
   );
 });
@@ -190,19 +189,17 @@ describe('TokensService — strict rotation (Part B #3)', () => {
 describe('TokensService — logout helpers', () => {
   it('revokeByToken revokes the matching active session of the caller', async () => {
     const { service, prisma } = buildService();
-    (prisma.refreshSession.findFirst as jest.Mock).mockResolvedValue({ id: 's9' });
     const result = await service.revokeByToken('u1', 'any-token');
     expect(result).toBe(true);
-    expect(prisma.refreshSession.update).toHaveBeenCalledWith({
-      where: { id: 's9' },
+    expect(prisma.refreshSession.updateMany).toHaveBeenCalledWith({
+      where: { tokenHash: sha256('any-token'), userId: 'u1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
   });
 
   it('revokeByToken returns false when no active session matches', async () => {
     const { service, prisma } = buildService();
-    (prisma.refreshSession.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.refreshSession.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
     expect(await service.revokeByToken('u1', 'any-token')).toBe(false);
-    expect(prisma.refreshSession.update).not.toHaveBeenCalled();
   });
 });

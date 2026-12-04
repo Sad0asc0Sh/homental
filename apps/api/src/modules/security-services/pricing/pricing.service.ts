@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { BPS, ceilDivide, rateToBps } from '@common/utils/basis-points.util';
 import { classifyShipment, deliveryPolicySchema } from '@common/utils/delivery-policy';
 import { PrismaService } from '@infra/prisma/prisma.service';
-import { dispatchPriorityPolicy } from '../dispatch/dispatch-priority-policy';
+import { dispatchPriorityPolicy } from '@modules/admin-config/dispatch-priority-policy';
 import { DynamicFactorsService } from './dynamic-factors.service';
 import {
   computeServicePackage,

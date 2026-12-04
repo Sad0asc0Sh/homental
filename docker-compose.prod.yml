@@ -1,0 +1,110 @@
+name: homental-production
+
+x-api-environment: &api-environment
+  NODE_ENV: production
+  PORT: 3000
+  DATABASE_URL: ${DATABASE_URL:?Set a production database URL}
+  REDIS_URL: redis://redis:6379
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set a production access secret}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set a production refresh secret}
+  CORS_ORIGINS: ${CORS_ORIGINS:?Set the HTTPS frontend origins}
+  OTP_DEV_ECHO: 'false'
+
+x-data-dependencies: &data-dependencies
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.6
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set a production database user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a production database password}
+      POSTGRES_DB: ${POSTGRES_DB:?Set a production database name}
+    networks: [data]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    networks: [data]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: builder
+    user: node
+    working_dir: /app/apps/api
+    command:
+      - sh
+      - -c
+      - >-
+        node -e 'require("./dist/config/env.schema").loadEnv()'
+        && exec /app/node_modules/.bin/prisma migrate deploy
+    environment: *api-environment
+    depends_on: *data-dependencies
+    networks: [data]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *api-environment
+    depends_on:
+      <<: *data-dependencies
+      migrate:
+        condition: service_completed_successfully
+    networks: [default, data]
+    ports:
+      - '127.0.0.1:3000:3000'
+
+  customer:
+    build:
+      context: .
+      dockerfile: apps/customer/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set the public API URL}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:?Set the public realtime URL}
+        NEXT_PUBLIC_PARTNERS_URL: ${NEXT_PUBLIC_PARTNERS_URL:?Set the public partners URL}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:3001:3001'
+
+  partners:
+    build:
+      context: .
+      dockerfile: apps/partners/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set the public API URL}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:?Set the public realtime URL}
+        NEXT_PUBLIC_CUSTOMER_URL: ${NEXT_PUBLIC_CUSTOMER_URL:?Set the public customer URL}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:3002:3002'
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  postgres:
+  redis:

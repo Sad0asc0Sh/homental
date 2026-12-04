@@ -15,6 +15,7 @@ import { AppConfigService } from '@config/app-config.service';
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => ({
         secret: config.jwtAccessSecret,
+        verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
   ],

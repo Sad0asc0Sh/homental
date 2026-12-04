@@ -48,6 +48,7 @@ export class OtpService {
   ) {}
 
   async request(phone: string): Promise<OtpRequestResult> {
+    this.smsProvider.assertAvailable?.();
     const perMinute = await this.redis.rateLimit(
       `auth:otp:req:1m:${phone}`,
       OTP_RATE_PER_MINUTE,
@@ -86,16 +87,16 @@ export class OtpService {
   }
 
   /**
-   * Finds the latest unconsumed, unexpired OTP and verifies the code.
+   * Verifies the latest OTP without falling back to an older code.
    * Mismatches increment `attempts`; after OTP_MAX_ATTEMPTS the code is
    * invalidated. Returns the record to be consumed atomically by AuthService.
    */
   async assertConsumable(phone: string, code: string): Promise<OtpCode> {
     const record = await this.prisma.otpCode.findFirst({
-      where: { phone, purpose: 'LOGIN', consumedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: 'desc' },
+      where: { phone, purpose: 'LOGIN' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    if (!record) {
+    if (!record || record.consumedAt || record.expiresAt.getTime() <= Date.now()) {
       throw new HttpException(
         {
           statusCode: HttpStatus.BAD_REQUEST,
@@ -116,11 +117,9 @@ export class OtpService {
 
     const [salt, storedHash] = record.codeHash.split(':');
     if (!salt || !storedHash || !this.safeEqual(code, salt, storedHash)) {
-      const attempts = record.attempts + 1;
-      const invalidated = attempts >= this.config.otpMaxAttempts;
-      await this.prisma.otpCode.update({
-        where: { id: record.id },
-        data: { attempts, ...(invalidated ? { consumedAt: new Date() } : {}) },
+      await this.prisma.otpCode.updateMany({
+        where: this.availableCode(record.id),
+        data: { attempts: { increment: 1 } },
       });
       throw new HttpException(
         { statusCode: HttpStatus.BAD_REQUEST, message: 'کد واردشده نادرست است.' },
@@ -137,7 +136,7 @@ export class OtpService {
    */
   async consumeInTransaction(tx: Prisma.TransactionClient, otpId: string): Promise<void> {
     const result = await tx.otpCode.updateMany({
-      where: { id: otpId, consumedAt: null },
+      where: this.availableCode(otpId),
       data: { consumedAt: new Date() },
     });
     if (result.count !== 1) {
@@ -146,6 +145,12 @@ export class OtpService {
         message: 'این کد تأیید قبلاً استفاده شده است؛ کد جدید درخواست کنید.',
       });
     }
+  }
+
+  private availableCode(id: string) {
+    return {
+      id, consumedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: this.config.otpMaxAttempts },
+    };
   }
 
   private hashCode(code: string, salt: string): string {

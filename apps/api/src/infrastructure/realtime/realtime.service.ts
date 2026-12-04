@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Server } from 'socket.io';
+import type { Namespace } from 'socket.io';
 
 /** Live event names emitted over the WS `/dispatch` namespace. */
 export const RealtimeEvent = {
@@ -28,9 +28,9 @@ const ORDER_ROOM_PREFIX = 'order:';
 @Injectable()
 export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
-  private server: Server | undefined;
+  private server: Namespace | undefined;
 
-  registerServer(server: Server): void {
+  registerServer(server: Namespace): void {
     this.server = server;
   }
 

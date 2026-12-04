@@ -88,6 +88,7 @@ function buildService(splitConfig?: { platformCommissionRate: number; warrantyRe
   const branch = { findUnique: jest.fn().mockResolvedValue(null) };
 
   const prismaLike: Record<string, unknown> = { wallet, walletTransaction, platformConfig, branch };
+  prismaLike['$queryRaw'] = jest.fn().mockResolvedValue([]);
   // Interactive transactions receive the SAME delegate mocks, so per-test
   // overrides (e.g. branch rate overrides) apply inside $transaction too.
   prismaLike['$transaction'] = jest.fn(async (fn: (tx: unknown) => unknown) => fn(prismaLike));

@@ -4,6 +4,8 @@ node_modules/
 # Build output
 dist/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # Next.js build output & caches (web/ has its own .gitignore)
@@ -13,6 +15,7 @@ coverage/
 .env
 .env.local
 .env.*.local
+.env.production
 
 # Logs & OS noise
 *.log

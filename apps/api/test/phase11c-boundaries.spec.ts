@@ -10,7 +10,7 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-it('keeps both verticals independent and partner-supply on the approved core module dependencies', () => {
+it('keeps core modules independent of the verticals and enforces the partner-supply boundary', () => {
   const configPath = resolve('tsconfig.json');
   const sourceRoot = resolve('src');
   const modules = join(sourceRoot, 'modules');
@@ -18,9 +18,11 @@ it('keeps both verticals independent and partner-supply on the approved core mod
   if (error) throw new Error('Unable to read TypeScript module aliases');
   const { options } = ts.parseJsonConfigFileContent(config, ts.sys, process.cwd());
   const allowedCore = new Set(['wallet-escrow', 'cities-branches', 'notifications']);
+  const verticals = new Set(['security-services', 'partner-supply']);
+  const core = ['auth', 'users', 'cities-branches', 'wallet-escrow', 'notifications', 'properties', 'admin-config'];
   const forbidden: string[] = [];
 
-  for (const source of ['security-services', 'partner-supply']) {
+  for (const source of [...verticals, ...core]) {
     for (const file of sourceFiles(join(modules, source))) {
       const imports = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
       for (const { fileName } of imports) {
@@ -29,10 +31,10 @@ it('keeps both verticals independent and partner-supply on the approved core mod
         const targetPath = relative(sourceRoot, target);
         if (targetPath.startsWith(`..${sep}`) || isAbsolute(targetPath)) continue;
         const [layer, module] = targetPath.split(sep);
-        const crossVertical = layer === 'modules' && source === 'security-services' && module === 'partner-supply';
+        const crossesIntoVertical = layer === 'modules' && module !== undefined && module !== source && verticals.has(module);
         const otherModule = layer === 'modules' && module !== source && (!module || !allowedCore.has(module));
         const otherInfra = layer === 'infrastructure' && module !== 'prisma';
-        if (crossVertical || (source === 'partner-supply' && (otherModule || otherInfra))) {
+        if (crossesIntoVertical || (source === 'partner-supply' && (otherModule || otherInfra))) {
           forbidden.push(`${relative(modules, file)} → ${fileName}`);
         }
       }

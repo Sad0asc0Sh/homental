@@ -42,8 +42,14 @@ const tokens: { access: string | null; refresh: string | null } = { access: null
 
 let tokensUpdatedListener: ((access: string, refresh: string) => void) | null = null;
 let authClearedListener: (() => void) | null = null;
+let sessionGeneration = 0;
+let refreshInFlight: Promise<boolean> | null = null;
 
 export function setTokens(access: string | null, refresh: string | null): void {
+  if (tokens.access !== access || tokens.refresh !== refresh) {
+    sessionGeneration++;
+    refreshInFlight = null;
+  }
   tokens.access = access;
   tokens.refresh = refresh;
 }
@@ -59,8 +65,7 @@ export function onAuthCleared(listener: () => void): void {
 }
 
 function clearAuth(): void {
-  tokens.access = null;
-  tokens.refresh = null;
+  setTokens(null, null);
   authClearedListener?.();
 }
 
@@ -82,36 +87,39 @@ interface ErrorEnvelope {
 
 // ── Automatic Refresh-Token Rotation (single-flight mutex) ────────────────────
 
-let refreshInFlight: Promise<boolean> | null = null;
-
 async function refreshAccessToken(): Promise<boolean> {
   const refreshToken = tokens.refresh;
   if (!refreshToken) return false;
   if (refreshInFlight) return refreshInFlight;
 
+  const generation = sessionGeneration;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   const promise = (async () => {
     try {
       const response = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
+        signal: controller.signal,
       });
       if (!response.ok) return false;
       const body = (await response.json()) as { accessToken: string; refreshToken: string };
-      // If user explicitly logged out while refresh was in flight, do not revive session.
-      if (!tokens.refresh) return false;
+      if (generation !== sessionGeneration) return false;
       tokens.access = body.accessToken;
       tokens.refresh = body.refreshToken;
       tokensUpdatedListener?.(body.accessToken, body.refreshToken);
       return true;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timeout);
     }
   })();
   refreshInFlight = promise;
   // Clear the mutex once every waiter has resumed.
   void promise.finally(() => {
-    refreshInFlight = null;
+    if (refreshInFlight === promise) refreshInFlight = null;
   });
   return promise;
 }
@@ -122,6 +130,7 @@ async function request<T>(path: string, init: RequestInit = {}, retried = false)
     ...(init.headers as Record<string, string> | undefined),
   };
   const sentAccessToken = tokens.access;
+  const generation = sessionGeneration;
   if (sentAccessToken) headers['Authorization'] = `Bearer ${sentAccessToken}`;
 
   // No request may hang forever — a stuck/unreachable backend surfaces as a
@@ -147,14 +156,16 @@ async function request<T>(path: string, init: RequestInit = {}, retried = false)
   }
 
   // Seamless rotation: one 401 → single-flight refresh (or reuse rotated token) → retry once.
-  if (response.status === 401 && !retried && !path.startsWith('/auth/')) {
+  if (response.status === 401 && !retried && generation === sessionGeneration && !path.startsWith('/auth/')) {
     if (tokens.access && tokens.access !== sentAccessToken) {
       return request<T>(path, init, true);
     }
     if (tokens.refresh) {
       const refreshed = await refreshAccessToken();
-      if (refreshed) return request<T>(path, init, true);
-      clearAuth();
+      if (generation === sessionGeneration) {
+        if (refreshed) return request<T>(path, init, true);
+        clearAuth();
+      }
     }
   }
 

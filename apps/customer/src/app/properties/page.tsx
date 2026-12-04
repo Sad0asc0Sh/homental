@@ -274,7 +274,7 @@ export default function PropertiesPage() {
       });
 
       setMediaFile(null);
-      setMediaSuccess('فایل رسانه با موفقیت در پرونده ملک ثبت شد.');
+      setMediaSuccess('رکورد آزمایشی رسانه در پرونده ملک ثبت شد.');
       reload();
     } catch (err) {
       setMediaError(err instanceof ApiError ? err.message : 'ثبت فایل رسانه ناموفق بود.');

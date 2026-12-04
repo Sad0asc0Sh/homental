@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
+import { AppConfigService } from '@config/app-config.service';
 import {
   LocalDevMediaStorageProvider,
   MEDIA_STORAGE_PROVIDER,
+  UnavailableMediaStorageProvider,
+  type MediaStorageProvider,
 } from './media-storage.provider';
 import { PropertiesController } from './properties.controller';
 import { PropertiesService } from './properties.service';
@@ -14,8 +17,13 @@ import { PropertiesService } from './properties.service';
   controllers: [PropertiesController],
   providers: [
     PropertiesService,
-    LocalDevMediaStorageProvider,
-    { provide: MEDIA_STORAGE_PROVIDER, useExisting: LocalDevMediaStorageProvider },
+    {
+      provide: MEDIA_STORAGE_PROVIDER,
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService): MediaStorageProvider => config.isProduction
+        ? new UnavailableMediaStorageProvider()
+        : new LocalDevMediaStorageProvider(),
+    },
   ],
   exports: [PropertiesService, MEDIA_STORAGE_PROVIDER],
 })

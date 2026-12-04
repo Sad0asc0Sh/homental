@@ -5,6 +5,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { BigIntSerializerInterceptor } from '@common/interceptors/bigint-serializer.interceptor';
 import type { AuthenticatedRequest, AuthenticatedUser } from '@common/types/authenticated-user';
+import { AppConfigService } from '@config/app-config.service';
 import { PrismaService } from '@infra/prisma/prisma.service';
 import { B2BSupplyController } from '@modules/partner-supply/b2b-supply.controller';
 import { B2BSupplyService } from '@modules/partner-supply/b2b-supply.service';
@@ -97,7 +98,11 @@ sellerSuite('Phase 11C — seller portal on PostgreSQL', () => {
     fixtures = await createFixtures(db);
     const module = await Test.createTestingModule({
       controllers: [SellerPortalController, B2BSupplyController, WalletController],
-      providers: [SellerPortalService, B2BSupplyService, WalletEscrowService, { provide: PrismaService, useValue: db }],
+      providers: [
+        SellerPortalService, B2BSupplyService, WalletEscrowService,
+        { provide: PrismaService, useValue: db },
+        { provide: AppConfigService, useValue: { isProduction: false } },
+      ],
     }).overrideGuard(JwtAuthGuard).useValue({
       canActivate(ctx: ExecutionContext) {
         const request = ctx.switchToHttp().getRequest<AuthenticatedRequest>();

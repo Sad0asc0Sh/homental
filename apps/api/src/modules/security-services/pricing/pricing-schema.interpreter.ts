@@ -1,7 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { SupplyMode } from '@prisma/client';
+import { Prisma, SupplyMode } from '@prisma/client';
 import { JsonLogicEvaluator } from '../shared/json-logic.evaluator';
 import { MAX_QUANTITY_CM, meteredStockQty } from './metered-quantity';
+
+// Keep all digits of a persisted BigInt Toman amount multiplied by a JSON decimal rate.
+const LaborDecimal = Prisma.Decimal.clone({ precision: 40, rounding: Prisma.Decimal.ROUND_HALF_CEIL });
 
 export interface HardwareLine {
   ref: string;
@@ -270,7 +273,7 @@ export class PricingSchemaInterpreter {
       if (when !== undefined && !this.evaluator.evaluateBoolean(when, vars)) continue;
       const multiplier = Number(rule.multiplier ?? 1);
       if (multiplier === 1) continue;
-      laborSubtotal = BigInt(Math.round(Number(laborSubtotal) * multiplier));
+      laborSubtotal = BigInt(new LaborDecimal(laborSubtotal.toString()).times(multiplier).toFixed(0));
       appliedComplexities.push({ labelFa: rule.labelFa ?? 'ضریب پیچیدگی', multiplier });
     }
 

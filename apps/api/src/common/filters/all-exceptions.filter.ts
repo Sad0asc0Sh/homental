@@ -84,13 +84,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const { status, body } = normalizeHttpException(exception, request.url);
+    const { status, body } = normalizeHttpException(exception, request.path);
 
     if (status >= 500) {
-      this.logger.error(
-        `${request.method} ${request.url} -> ${status}`,
-        exception instanceof Error ? exception.stack : String(exception),
-      );
+      this.logger.error(`Request failed: ${request.method} ${status}`);
     }
     response.status(status).json(body);
   }

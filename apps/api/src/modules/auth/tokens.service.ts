@@ -26,7 +26,7 @@ function sha256(value: string): string {
  *  - Refresh: a JWT signed with JWT_REFRESH_SECRET whose `jti` matches a
  *    RefreshSession row; only the SHA-256 hash of the token is stored.
  *  - Rotation: every refresh revokes the used session and issues a new pair.
- *  - Reuse detection: replaying a revoked/unknown-against-session token
+   *  - Reuse detection: replaying a known, revoked refresh token
  *    revokes ALL active sessions of that user immediately (session theft).
  */
 @Injectable()
@@ -58,6 +58,7 @@ export class TokensService {
     try {
       payload = await this.jwtService.verifyAsync<RefreshJwtPayload>(refreshToken, {
         secret: this.config.jwtRefreshSecret,
+        algorithms: ['HS256'],
       });
     } catch {
       throw new UnauthorizedException({
@@ -67,7 +68,7 @@ export class TokensService {
     }
 
     const tokenHash = sha256(refreshToken);
-    const session = payload.jti
+    const session = payload.type === 'refresh' && payload.jti
       ? await this.prisma.refreshSession.findUnique({
           where: { id: payload.jti },
           include: { user: true },
@@ -82,13 +83,7 @@ export class TokensService {
     }
 
     if (session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
-      // REUSE DETECTION: a revoked/expired refresh token is being replayed.
-      // Treat as session theft — revoke everything for this user, right now.
-      await this.revokeAllForUser(session.userId);
-      throw new UnauthorizedException({
-        statusCode: 401,
-        message: 'به دلیل استفاده مجدد از توکن تمدید، همه نشست‌های شما باطل شد؛ لطفاً دوباره وارد شوید.',
-      });
+      return this.rejectReuse(session.userId);
     }
 
     // Part A hotfix #2: suspended/deactivated users can never rotate tokens.
@@ -102,12 +97,14 @@ export class TokensService {
 
     const newSessionId = randomUUID();
     const newRefreshToken = await this.signRefreshToken(session.userId, newSessionId);
-    await this.prisma.$transaction([
-      this.prisma.refreshSession.update({
-        where: { id: session.id },
-        data: { revokedAt: new Date() },
-      }),
-      this.prisma.refreshSession.create({
+    const rotated = await this.prisma.$transaction(async (db) => {
+      const now = new Date();
+      const consumed = await db.refreshSession.updateMany({
+        where: { id: session.id, revokedAt: null, expiresAt: { gt: now }, user: { status: 'ACTIVE' } },
+        data: { revokedAt: now },
+      });
+      if (consumed.count !== 1) return false;
+      await db.refreshSession.create({
         data: {
           id: newSessionId,
           userId: session.userId,
@@ -116,8 +113,10 @@ export class TokensService {
           ip,
           expiresAt: new Date(Date.now() + parseDurationToMs(this.config.jwtRefreshTtl)),
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!rotated) return this.rejectReuse(session.userId);
 
     return {
       accessToken: await this.signAccessToken(session.user),
@@ -127,15 +126,19 @@ export class TokensService {
   }
 
   async revokeByToken(userId: string, refreshToken: string): Promise<boolean> {
-    const session = await this.prisma.refreshSession.findFirst({
+    const result = await this.prisma.refreshSession.updateMany({
       where: { tokenHash: sha256(refreshToken), userId, revokedAt: null },
-    });
-    if (!session) return false;
-    await this.prisma.refreshSession.update({
-      where: { id: session.id },
       data: { revokedAt: new Date() },
     });
-    return true;
+    return result.count === 1;
+  }
+
+  private async rejectReuse(userId: string): Promise<never> {
+    await this.revokeAllForUser(userId);
+    throw new UnauthorizedException({
+      statusCode: 401,
+      message: 'به دلیل استفاده مجدد از توکن تمدید، همه نشست‌های شما باطل شد؛ لطفاً دوباره وارد شوید.',
+    });
   }
 
   async revokeAllForUser(userId: string): Promise<void> {

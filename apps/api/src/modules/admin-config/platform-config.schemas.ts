@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
-import { DEFAULT_DISPATCH_PRIORITY, dispatchPrioritySchema } from '../security-services/dispatch/dispatch-priority-policy';
+import { DEFAULT_DISPATCH_PRIORITY, dispatchPrioritySchema } from './dispatch-priority-policy';
 
 const bundleDiscountSchema = z
   .object({

@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_transactions
+      REDIS_URL: redis://127.0.0.1:6379
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: postgis/postgis:16-3.6
+        env:
+          POSTGRES_USER: homental_ci
+          POSTGRES_PASSWORD: homental-ci-disposable
+          POSTGRES_DB: homental_ci_transactions
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U homental_ci -d homental_ci_transactions"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:validate
+      - run: npm run prisma:generate
+      - run: npm run typecheck:packages
+      - run: npm run lint:all
+      - run: npm run build:all
+      - run: npm run test:api:unit
+      - name: Migrate disposable databases and seed the seller fixture
+        env:
+          TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for suite in transactions b2b seller cases properties production; do
+            if [[ "$suite" != transactions ]]; then
+              docker exec "$TEST_POSTGRES_CONTAINER" createdb -U homental_ci "homental_ci_$suite"
+            fi
+            DATABASE_URL="${DATABASE_URL%_*}_$suite" npm run prisma:deploy
+          done
+          NODE_ENV=test DATABASE_URL="${DATABASE_URL%_*}_seller" npm run prisma:seed
+      - name: API integration and end-to-end tests
+        timeout-minutes: 6
+        env:
+          PHASE11A_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_transactions
+          PHASE11B_TEST_REDIS_URL: redis://127.0.0.1:6379
+          PHASE11C_B2B_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_b2b
+          PHASE11C_SELLER_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_seller
+          PHASE11C_CASES_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_cases
+          PHASE12C_PROPERTIES_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_properties
+          PHASE13A_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_production
+        run: npm run test:api:integration
+      - name: Install Chromium
+        timeout-minutes: 5
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Frontend smoke tests
+        timeout-minutes: 5
+        run: npm run test:frontend

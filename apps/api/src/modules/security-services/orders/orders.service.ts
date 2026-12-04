@@ -427,8 +427,8 @@ export class OrdersService {
   private async notify(notification: Parameters<NotificationsService['send']>[0]) {
     try {
       await this.notificationsService.send(notification);
-    } catch (error) {
-      this.logger.warn(`Order notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.warn('Order notification failed.');
     }
   }
 

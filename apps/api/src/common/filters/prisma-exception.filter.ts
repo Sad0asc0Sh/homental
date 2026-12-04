@@ -35,13 +35,10 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
     const mapped = this.map(exception);
-    const { status, body } = normalizeHttpException(mapped, request.url);
+    const { status, body } = normalizeHttpException(mapped, request.path);
 
     if (status >= 500) {
-      this.logger.error(
-        `Prisma ${exception.code} at ${request.method} ${request.url} -> ${status}`,
-        exception.stack,
-      );
+      this.logger.error(`Prisma request failed: ${exception.code} ${request.method} ${status}`);
     }
     response.status(status).json(body);
   }
