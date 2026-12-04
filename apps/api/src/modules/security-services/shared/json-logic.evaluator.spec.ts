@@ -56,6 +56,25 @@ describe('JsonLogicEvaluator.validateLogic (admin rule dry-run)', () => {
     ).not.toThrow();
   });
 
+  it('keeps a single collection scan available for ordinary facts', () => {
+    const rule = { some: [{ var: 'items' }, { '>': [{ var: '' }, 1] }] };
+    expect(() => evaluator.validateLogic(rule)).not.toThrow();
+    expect(evaluator.evaluateBoolean(rule, { items: [0, 2] })).toBe(true);
+  });
+
+  it('enforces expression depth before admin dry-runs and stored rule evaluation', () => {
+    let rule: Record<string, unknown> = { var: 'flag' };
+    for (let level = 0; level < 25; level++) rule = { '!': rule };
+    expect(() => evaluator.validateLogic(rule)).toThrow(BadRequestException);
+    expect(() => evaluator.evaluateBoolean(rule, { flag: true })).toThrow(BadRequestException);
+  });
+
+  it('rejects repeated collection scans and prevents debug logging of facts', () => {
+    const nested = { some: [[1], { all: [[1], true] }] };
+    expect(() => evaluator.validateLogic(nested)).toThrow(BadRequestException);
+    expect(() => evaluator.validateLogic({ log: 'test data' })).toThrow(BadRequestException);
+  });
+
   it('rejects non-object rules with a Persian 400', () => {
     expect(() => evaluator.validateLogic(42)).toThrow(BadRequestException);
     expect(() => evaluator.validateLogic(null)).toThrow(/JSON-Logic/);

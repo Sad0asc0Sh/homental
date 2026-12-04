@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { WalletShortfallException, type WalletShortfallBody } from '../errors/wallet-shortfall.exception';
+import { MAX_VALIDATION_ISSUES } from '../validation/json-limits';
 
 export interface HttpErrorBody {
   statusCode: number;
@@ -22,6 +23,8 @@ interface NormalizedError {
   body: HttpErrorBody | WalletShortfallBody;
 }
 
+export const MAX_ERROR_MESSAGE_LENGTH = 2048;
+
 /** Shared envelope builder used by every exception filter (Part A hotfix #2). */
 export function buildErrorBody(
   status: number,
@@ -29,7 +32,10 @@ export function buildErrorBody(
   path: string,
   error?: string,
 ): HttpErrorBody {
-  return { statusCode: status, message, error, path, timestamp: new Date().toISOString() };
+  const boundedMessage = message.length > MAX_ERROR_MESSAGE_LENGTH
+    ? message.slice(0, MAX_ERROR_MESSAGE_LENGTH - 1) + '…'
+    : message;
+  return { statusCode: status, message: boundedMessage, error, path, timestamp: new Date().toISOString() };
 }
 
 /** Normalizes any thrown value into the standard error envelope. */
@@ -50,7 +56,9 @@ export function normalizeHttpException(exception: unknown, path: string): Normal
       if (typeof body['message'] === 'string') {
         message = body['message'];
       } else if (Array.isArray(body['message'])) {
-        message = (body['message'] as string[]).join(' | ');
+        const messages: unknown[] = body['message'];
+        message = messages.slice(0, MAX_VALIDATION_ISSUES)
+          .filter((value): value is string => typeof value === 'string').join(' | ');
       }
       if (typeof body['error'] === 'string') error = body['error'];
     }

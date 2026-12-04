@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
@@ -52,6 +53,7 @@ export class CreateOrderDto extends SliderSelectionDto {
 
   @IsArray()
   @ArrayNotEmpty({ message: 'حداقل یک سرویس برای ثبت سفارش لازم است.' })
+  @ArrayMaxSize(Object.values(ServiceKey).length)
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items!: CreateOrderItemDto[];

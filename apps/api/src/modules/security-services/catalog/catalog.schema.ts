@@ -1,5 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { z } from 'zod';
+import { fitsJsonLimits, MAX_VALIDATION_ISSUES, REQUEST_JSON_LIMITS } from '@common/validation/json-limits';
 
 /**
  * Structural Zod validation for admin-submitted JSONB documents.
@@ -53,7 +54,7 @@ export const pricingSchemaZod = z
             .object({
               ref: z.string().min(1),
               labelFa: z.string().min(1),
-              qty: z.unknown(),
+              qty: z.unknown().optional(),
               unitPrice: z.number().int().nonnegative().optional(),
               unitPriceByOption: z
                 .object({ variable: z.string(), options: z.record(z.string(), z.number().int()) })
@@ -80,9 +81,12 @@ export const pricingSchemaZod = z
   .passthrough();
 
 export function parseCatalogDocument<T>(schema: z.ZodType<T>, value: unknown, labelFa: string): T {
+  if (!fitsJsonLimits(value, REQUEST_JSON_LIMITS)) {
+    throw new PayloadTooLargeException('ساختار سند کاتالوگ از محدوده مجاز بیشتر است.');
+  }
   const result = schema.safeParse(value);
   if (!result.success) {
-    const details = result.error.issues
+    const details = result.error.issues.slice(0, MAX_VALIDATION_ISSUES)
       .map((issue) => `  • ${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('\n');
     throw new BadRequestException({ statusCode: 400, message: `${labelFa} معتبر نیست:\n${details}` });

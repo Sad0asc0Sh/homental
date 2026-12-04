@@ -5,8 +5,8 @@ const money = z.string().regex(/^\d+$/).transform((value) => BigInt(value));
 
 const supplyLines = z.array(z.object({
   lineKey: z.string().min(1),
-  sellerOfferId: z.string().uuid(),
-  sellerId: z.string().uuid(),
+  sellerOfferId: z.guid(),
+  sellerId: z.guid(),
   sku: z.string().min(1),
   titleFa: z.string().min(1),
   unit: z.enum(['EACH', 'METER']),

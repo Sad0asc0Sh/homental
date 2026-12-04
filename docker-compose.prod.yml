@@ -55,7 +55,7 @@ services:
       - -c
       - >-
         node -e 'require("./dist/config/env.schema").loadEnv()'
-        && exec /app/node_modules/.bin/prisma migrate deploy
+        && exec /app/node_modules/.bin/prisma migrate deploy --schema=/app/apps/api/prisma/schema.prisma
     environment: *api-environment
     depends_on: *data-dependencies
     networks: [data]

@@ -73,7 +73,7 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     const issue = (key: keyof typeof env, message: string) =>
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+      ctx.addIssue({ code: 'custom', path: [key], message });
     const production = env.NODE_ENV === 'production';
     const origins = (env.CORS_ORIGINS ?? (production ? '' : localOrigins)).split(',');
     if (origins.some((origin) => !isOrigin(origin.trim(), production))) {

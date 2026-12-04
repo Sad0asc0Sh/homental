@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsIn,
@@ -54,6 +55,7 @@ export class EstimateDto extends SliderSelectionDto {
 
   @IsArray()
   @ArrayNotEmpty({ message: 'حداقل یک سرویس برای برآورد قیمت لازم است.' })
+  @ArrayMaxSize(Object.values(ServiceKey).length)
   @ValidateNested({ each: true })
   @Type(() => EstimateItemDto)
   items!: EstimateItemDto[];

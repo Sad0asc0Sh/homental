@@ -22,7 +22,7 @@ const storedSplit = z.object({
   })),
   meteredLabor: money,
   total: money,
-  offerVersions: z.record(z.number().int().positive()),
+  offerVersions: z.record(z.string(), z.number().int().positive()),
 });
 
 export function parseManagedSplit(value: Prisma.JsonValue) {
@@ -45,7 +45,7 @@ const buyerSnapshot = z.object({
   }).passthrough(),
 }).passthrough();
 
-const termsSnapshot = z.record(z.unknown());
+const termsSnapshot = z.record(z.string(), z.unknown());
 
 export async function createManagedRevision(
   db: Db,

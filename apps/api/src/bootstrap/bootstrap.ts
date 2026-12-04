@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from '@common/filters/all-exceptions.filter';
@@ -9,17 +10,21 @@ import { BigIntSerializerInterceptor } from '@common/interceptors/bigint-seriali
 import { AppConfigService } from '@config/app-config.service';
 import { RealtimeIoAdapter } from '@infra/realtime/realtime-io.adapter';
 import { AppModule } from '../app.module';
+import { registerRequestValidation } from './request-validation';
 
 /**
  * Central application assembly (global pipes, filters, interceptors, security
  * middleware, OpenAPI docs, graceful shutdown). main.ts stays a thin shell.
  */
 export async function bootstrap(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'], abortOnError: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: ['error', 'warn', 'log'], abortOnError: false, bodyParser: false,
+  });
   const config = app.get(AppConfigService);
 
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: true });
+  registerRequestValidation(app);
   app.useWebSocketAdapter(new RealtimeIoAdapter(app, config.corsOrigins));
 
   app.useGlobalPipes(

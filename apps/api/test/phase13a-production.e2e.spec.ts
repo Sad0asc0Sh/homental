@@ -2,17 +2,28 @@ import { randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { io, type Socket } from 'socket.io-client';
+import { MAX_ERROR_MESSAGE_LENGTH } from '@common/filters/all-exceptions.filter';
+import { REQUEST_JSON_LIMITS } from '@common/validation/json-limits';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { SOCKET_MESSAGE_LIMIT_BYTES } from '@infra/realtime/realtime-io.adapter';
 import { RealtimeEvent, RealtimeService } from '@infra/realtime/realtime.service';
 import { TokensService, type TokenPair } from '@modules/auth/tokens.service';
 import { WalletEscrowService } from '@modules/wallet-escrow/wallet-escrow.service';
 import { bootstrap } from '../src/bootstrap/bootstrap';
+import { HTTP_BODY_LIMIT_BYTES } from '../src/bootstrap/request-validation';
 
 const databaseUrl = process.env['PHASE13A_TEST_DATABASE_URL'];
 const describePostgres = databaseUrl ? describe : describe.skip;
 const allowedOrigin = 'https://customer.example.invalid';
 const phoneFixture = () => '+989' + randomInt(100_000_000, 999_999_999);
 const coordinates = { lat: 36.30, lng: 59.60 };
+
+function errorMessage(body: unknown): string {
+  if (!body || typeof body !== 'object' || !('message' in body) || typeof body.message !== 'string') {
+    throw new Error('Expected a structured error response');
+  }
+  return body.message;
+}
 
 // Fixtures live in the disposable database provisioned for this suite.
 describePostgres('Phase 13A production boundaries', () => {
@@ -114,6 +125,83 @@ describePostgres('Phase 13A production boundaries', () => {
     const health = await fetch(base + '/health');
     expect(health.status).toBe(200);
     expect(await health.json()).toMatchObject({ healthy: true, postgres: { healthy: true }, redis: { healthy: true } });
+  });
+
+  it('returns a bounded 413 for bodies above the HTTP limit and stays healthy', async () => {
+    const response = await request('/advisor/evaluate', undefined, { locationType: 'APARTMENT', note: 'x'.repeat(HTTP_BODY_LIMIT_BYTES) });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ statusCode: 413, path: '/api/v1/advisor/evaluate' });
+    expect((await fetch(base + '/health')).status).toBe(200);
+  });
+
+  it('rejects oversized collections and excessive nesting before DTO transformation', async () => {
+    let nested: Record<string, unknown> = {};
+    for (let level = 0; level <= REQUEST_JSON_LIMITS.depth; level++) nested = { fixture: nested };
+    for (const buildingContext of [
+      nested,
+      { fixtures: Array.from({ length: REQUEST_JSON_LIMITS.entries + 1 }, () => 0) },
+    ]) {
+      const response = await request('/advisor/evaluate', undefined, { locationType: 'APARTMENT', buildingContext });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toMatchObject({ statusCode: 413 });
+    }
+    expect((await fetch(base + '/health')).status).toBe(200);
+  });
+
+  it('normalizes malformed and over-nested form bodies without reflecting their content', async () => {
+    const path = base + '/api/v1/advisor/evaluate';
+    const marker = 'private-parser-fixture';
+    const invalid = await fetch(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"fixture":' + marker + '}',
+    });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.text()).not.toContain(marker);
+
+    const form = new URLSearchParams([['buildingContext' + '[field]'.repeat(REQUEST_JSON_LIMITS.depth + 1), 'test']]);
+    const oversized = await fetch(path, { method: 'POST', body: form });
+    expect(oversized.status).toBe(413);
+    expect(await oversized.json()).toMatchObject({ statusCode: 413 });
+  });
+
+  it('rejects invalid admin configuration with bounded errors and leaves it unchanged', async () => {
+    const admin = await db.user.create({ data: { phone: phoneFixture(), role: 'SUPER_ADMIN', status: 'ACTIVE' } });
+    const { accessToken } = await app.get(TokensService).issueTokenPair(admin);
+    const key = 'pricing.bundleDiscount';
+    const initial = await db.platformConfig.findUnique({ where: { key } });
+    const longUnknownKey = 'field'.repeat(MAX_ERROR_MESSAGE_LENGTH);
+    const result = await request('/admin/platform-config/' + key, accessToken, {
+      value: {
+        tiers: Array.from({ length: 17 }, () => ({ minServices: 1, percent: -1 })),
+        [longUnknownKey]: true,
+      },
+    }, 'PATCH');
+    expect(result.status).toBe(400);
+    const body = await result.json();
+    expect(body).toMatchObject({ statusCode: 400, message: expect.stringContaining('tiers.0.minServices') });
+    expect(errorMessage(body).length).toBeLessThanOrEqual(MAX_ERROR_MESSAGE_LENGTH);
+    expect(errorMessage(body)).not.toContain('tiers.16');
+
+    const longError = await request('/admin/platform-config/' + key, accessToken, {
+      value: { tiers: [{ minServices: 2, percent: 6 }], [longUnknownKey]: true },
+    }, 'PATCH');
+    expect(longError.status).toBe(400);
+    expect(errorMessage(await longError.json())).toHaveLength(MAX_ERROR_MESSAGE_LENGTH);
+    const unknownKey = await request('/admin/platform-config/toString', accessToken, {
+      value: {},
+    }, 'PATCH');
+    expect(unknownKey.status).toBe(400);
+    expect(await db.platformConfig.findUnique({ where: { key } })).toEqual(initial);
+    expect((await fetch(base + '/health')).status).toBe(200);
+  });
+
+  it('advertises the bounded Socket.IO message size during a real handshake', async () => {
+    const handshake = await fetch(base + '/socket.io/?EIO=4&transport=polling', {
+      headers: { Origin: allowedOrigin },
+    });
+    expect(handshake.status).toBe(200);
+    const packet = await handshake.text();
+    expect(packet.startsWith('0')).toBe(true);
+    expect(JSON.parse(packet.slice(1))).toMatchObject({ maxPayload: SOCKET_MESSAGE_LIMIT_BYTES });
   });
 
   it('blocks login and handover SMS without recording an OTP or changing the order', async () => {

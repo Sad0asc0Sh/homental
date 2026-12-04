@@ -86,6 +86,8 @@ Production returns HTTP 503 for SMS-dependent login and handover, property
 uploads, and wallet top-ups until those providers are integrated. The pilot
 seed is for development and disposable test databases. See the
 [Phase 13A audit](docs/audits/PHASE_13A_AUDIT.md) for release blockers.
+The [Phase 13B.1R security audit](docs/audits/PHASE_13B1R_SECURITY_CLOSURE.md)
+records the current release status, runtime inventory and request limits.
 
 ## Demo Walkthrough — Five-Role Mashhad Pilot Across Both Apps
 

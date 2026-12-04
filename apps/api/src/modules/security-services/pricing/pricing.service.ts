@@ -59,7 +59,7 @@ const policySchema = z.object({
   meteredTitleFa: z.string().min(1),
   delivery: deliveryPolicySchema,
 });
-const serviceKeySchema = z.nativeEnum(ServiceKey);
+const serviceKeySchema = z.enum(ServiceKey);
 
 function invoiceLine({ lineKey, sku, titleFa, unit, qty, quantityCm, unitPrice, lineTotal }: InvoiceLine) {
   return { lineKey, sku, titleFa, unit, qty, quantityCm, unitPrice, lineTotal };

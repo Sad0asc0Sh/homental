@@ -1,5 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { z } from 'zod';
+import { fitsJsonLimits, MAX_VALIDATION_ISSUES, REQUEST_JSON_LIMITS } from '@common/validation/json-limits';
 import { DEFAULT_DISPATCH_PRIORITY, dispatchPrioritySchema } from './dispatch-priority-policy';
 
 const bundleDiscountSchema = z
@@ -12,6 +13,7 @@ const bundleDiscountSchema = z
         }),
       )
       .min(1, 'حداقل یک سطح تخفیف پکیج لازم است.')
+      .max(19, 'حداکثر ۱۹ سطح تخفیف یکتا قابل تعریف است.')
       .refine(
         (tiers) => new Set(tiers.map((t) => t.minServices)).size === tiers.length,
         'تعداد سرویس‌ها در سطوح تخفیف نباید تکراری باشد.',
@@ -86,7 +88,7 @@ const dispatchOfferSchema = z
     message: 'شعاع اولیه جستجو نمی‌تواند از حداکثر شعاع بیشتر باشد.',
   });
 
-export const PLATFORM_CONFIG_SCHEMAS: Record<string, z.ZodTypeAny> = {
+export const PLATFORM_CONFIG_SCHEMAS: Readonly<Record<string, z.ZodType<Record<string, unknown>>>> = {
   'pricing.bundleDiscount': bundleDiscountSchema,
   'pricing.urgency': urgencySchema,
   'pricing.surge': surgeSchema,
@@ -135,16 +137,19 @@ export const PLATFORM_CONFIG_DEFAULTS: Record<string, Record<string, unknown>> =
 export const MANAGED_CONFIG_KEYS = Object.keys(PLATFORM_CONFIG_SCHEMAS);
 
 export function validatePlatformConfig(key: string, value: unknown): Record<string, unknown> {
-  const schema = PLATFORM_CONFIG_SCHEMAS[key];
+  const schema = Object.hasOwn(PLATFORM_CONFIG_SCHEMAS, key) ? PLATFORM_CONFIG_SCHEMAS[key] : undefined;
   if (!schema) {
     throw new BadRequestException({
       statusCode: 400,
       message: `کلید تنظیمات «${key}» معتبر نیست.`,
     });
   }
+  if (!fitsJsonLimits(value, REQUEST_JSON_LIMITS)) {
+    throw new PayloadTooLargeException('ساختار تنظیمات از محدوده مجاز بیشتر است.');
+  }
   const parsed = schema.safeParse(value);
   if (!parsed.success) {
-    const details = parsed.error.issues
+    const details = parsed.error.issues.slice(0, MAX_VALIDATION_ISSUES)
       .map((issue) => `${issue.path.join('.') || 'value'}: ${issue.message}`)
       .join(' | ');
     throw new BadRequestException({
@@ -152,5 +157,5 @@ export function validatePlatformConfig(key: string, value: unknown): Record<stri
       message: `مقادیر تنظیمات «${key}» نامعتبر است: ${details}`,
     });
   }
-  return parsed.data as Record<string, unknown>;
+  return parsed.data;
 }
