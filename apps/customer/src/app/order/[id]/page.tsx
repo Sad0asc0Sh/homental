@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { Box, Building2, Loader2, LogIn, MapPin, Radio, RefreshCw, ShieldCheck, Star, X } from 'lucide-react';
 import { AuthModal } from '@/components/brief/AuthModal';
 import { MeteredAdjustmentCard } from '@/components/orders/MeteredAdjustmentCard';
@@ -479,8 +480,8 @@ function ReviewCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
   );
 }
 
-export default function OrderTrackingPage({ params }: { params: { id: string } }) {
-  const id = params.id;
+export default function OrderTrackingPage() {
+  const { id } = useParams<{ id: string }>();
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);

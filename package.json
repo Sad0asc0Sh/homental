@@ -12,7 +12,9 @@
     "packages/*"
   ],
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.65.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "overrides": {
     "cross-spawn@^7": "7.1.2",

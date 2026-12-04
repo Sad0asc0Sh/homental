@@ -9,9 +9,7 @@ const nextConfig = {
   output: 'standalone',
   images: { unoptimized: true },
   transpilePackages: ['@homental/shared', '@homental/api-client', '@homental/device-bridge'],
-  experimental: {
-    outputFileTracingRoot: path.join(__dirname, '../..'),
-  },
+  outputFileTracingRoot: path.join(__dirname, '../..'),
   async headers() {
     return [
       {
