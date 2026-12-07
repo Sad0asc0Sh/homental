@@ -1,8 +1,10 @@
+import { getFieldModeBootstrap } from '@/lib/field-mode';
+import { brand } from '@homental/shared';
 import type { Metadata, Viewport } from 'next';
 import { PartnerRoleGate } from '@/components/layout/PartnerRoleGate';
 import { PartnersBottomNav } from '@/components/layout/PartnersBottomNav';
 import { PartnersHeader } from '@/components/layout/PartnersHeader';
-import { PwaRuntime } from '@/components/layout/PwaRuntime';
+import { PwaRuntime } from '@homental/ui/pwa';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -25,19 +27,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0B1F3A',
+  themeColor: brand.ink,
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fa" dir="rtl">
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: getFieldModeBootstrap() }} /></head>
       <body className="min-h-[100dvh] font-sans">
+        <a href="#portal-content" className="skip-link">رفتن به محتوای اصلی</a>
         <PwaRuntime />
         <PartnersHeader />
-        <div className="safe-bottom-nav-offset md:pb-0">
+        <div id="portal-content" tabIndex={-1} className="safe-bottom-nav-offset">
           <PartnerRoleGate>{children}</PartnerRoleGate>
         </div>
         <PartnersBottomNav />

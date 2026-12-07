@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Loader2, RadioTower } from 'lucide-react';
+import { Button } from '@homental/ui';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { getPartnerRoleConfig } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
@@ -41,11 +42,11 @@ export default function PartnersLandingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 pb-12 pt-8 sm:pt-14">
+    <main className="page-container space-y-6 pb-12 pt-8 sm:pt-14">
       <section className="card overflow-hidden !p-0">
         <div className="flex items-center justify-between gap-5 bg-ink px-6 py-8 text-white sm:px-10">
           <div>
-            <h1 className="text-2xl font-black sm:text-3xl">پنل همکاران هومنتال</h1>
+            <h1 className="text-page font-black">پنل همکاران هومنتال</h1>
             <p className="mt-2 text-sm leading-6 text-primary-100">ورود نصاب‌ها، فروشندگان و مدیران</p>
           </div>
           <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-primary/60 bg-primary-900 text-gold ring-8 ring-primary/10">
@@ -54,9 +55,9 @@ export default function PartnersLandingPage() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 p-6 sm:px-10">
           <p className="max-w-xs text-sm leading-7 text-slate-600">با شماره همراه ثبت‌شده وارد شوید تا میز کار شما باز شود.</p>
-          <button type="button" onClick={() => setAuthOpen(true)} className="btn-gold rounded-full text-sm">
+          <Button variant="accent" onClick={() => setAuthOpen(true)}>
             ورود با شماره همراه <ArrowLeft size={16} />
-          </button>
+          </Button>
         </div>
       </section>
 

@@ -13,8 +13,11 @@ workspace packages. Phase 1 pilot: Smart Security Advisor & Snapp-like Dispatch 
 | `apps/customer` | `@homental/customer` | Customer RTL Persian app (**«هومنتال»**) — auth storage `homental-customer-auth` | `3001` |
 | `apps/partners` | `@homental/partners` | Role-gated Partner & Staff RTL Persian app (**«هومنتال همکاران»**) — auth storage `homental-partners-auth` | `3002` |
 | `packages/shared` | `@homental/shared` | Shared domain/partner types, `UserRole` metadata, order states, Persian formatters, icons | — |
+| `packages/ui` | `@homental/ui` | Shared Persian controls, dialogs, wallet views and PWA shell | — |
 | `packages/api-client` | `@homental/api-client` | Typed `/api/v1` fetch client, single-flight refresh rotation, Socket.io hook, auth store factory | — |
 | `packages/device-bridge` | `@homental/device-bridge` | Zero-dependency Capacitor/Web platform & hardware capability interfaces | — |
+
+[Design system](docs/design-system/HOMENTAL_DESIGN_SYSTEM.md) · [Phase 13B.2 audit](docs/audits/PHASE_13B2_DESIGN_SYSTEM.md)
 
 ## Quick Start
 
@@ -87,7 +90,8 @@ uploads, and wallet top-ups until those providers are integrated. The pilot
 seed is for development and disposable test databases. See the
 [Phase 13A audit](docs/audits/PHASE_13A_AUDIT.md) for release blockers.
 The [Phase 13B.1R security audit](docs/audits/PHASE_13B1R_SECURITY_CLOSURE.md)
-records the current release status, runtime inventory and request limits.
+documents the API request limits. The [Phase 13B.2 audit](docs/audits/PHASE_13B2_DESIGN_SYSTEM.md)
+records the latest runtime inventory and production release blockers.
 
 ## Demo Walkthrough — Five-Role Mashhad Pilot Across Both Apps
 
@@ -162,6 +166,7 @@ Seed data (after `npm run prisma:seed`) contains these Mashhad pilot phone numbe
 │   └── partners/                 Next.js 16 App Router — Role-gated Partner & Staff UI «هومنتال همکاران» (:3002)
 └── packages/
     ├── shared/                   @homental/shared
+    ├── ui/                       Shared frontend components and shell behavior
     ├── api-client/               @homental/api-client
     └── device-bridge/            @homental/device-bridge
 ```

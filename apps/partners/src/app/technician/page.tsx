@@ -16,7 +16,7 @@ import {
 import { AuthModal } from '@/components/auth/AuthModal';
 import { MeterReadingsForm } from '@/components/orders/MeterReadingsForm';
 import { PropertySummaryCard } from '@/components/orders/PropertySummaryCard';
-import { StateBadge } from '@/components/orders/order-state';
+import { StateBadge } from '@homental/ui/order-state';
 import {
   api,
   ApiError,

@@ -26,11 +26,11 @@ export function CustomerRoleGate({ children }: { children: ReactNode }) {
   if (hasHydrated && user && user.role !== 'CUSTOMER') {
     const meta = getRoleMetadata(user.role);
     return (
-      <main className="mx-auto max-w-lg px-4 pt-12 text-center">
+      <main className="page-container max-w-lg pt-12 text-center">
         <section className="card space-y-4">
           <ShieldAlert size={32} className="mx-auto text-amber-600" />
           <div className="space-y-2">
-            <h1 className="text-lg font-extrabold text-primary-950">
+            <h1 className="text-section font-extrabold text-heading">
               این برنامه ویژه مشتریان هومنتال است
             </h1>
             <p className="text-sm leading-6 text-slate-600">

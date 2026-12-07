@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { Radio, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useSocketConnectionState } from '@homental/api-client';
+import { StatusBadge } from '@homental/ui';
 
 function subscribeOnline(notify: () => void) {
   window.addEventListener('online', notify);
@@ -13,61 +14,17 @@ function subscribeOnline(notify: () => void) {
   };
 }
 
-/**
- * Subtle header status pill wired to browser online state and the Socket.io
- * `/dispatch` lifecycle so technicians/branches see offline/reconnect/live state.
- */
+const states = {
+  offline: { Icon: WifiOff, tone: 'offline', label: 'آفلاین' },
+  waiting: { Icon: RefreshCw, tone: 'warning', label: 'در حال اتصال مجدد…' },
+  live: { Icon: Radio, tone: 'success', label: 'زنده' },
+  online: { Icon: Wifi, tone: 'neutral', label: 'آنلاین' },
+} as const;
+
 export function ConnectionStatusPill() {
-  const socketState = useSocketConnectionState();
+  const socket = useSocketConnectionState();
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-
-  if (!online) {
-    return (
-      <span
-        role="status"
-        className="chip bg-red-50 !px-2.5 !py-1 text-[11px] font-bold text-red-700"
-      >
-        <WifiOff size={12} />
-        آفلاین
-      </span>
-    );
-  }
-
-  if (
-    socketState === 'reconnecting' ||
-    socketState === 'connecting' ||
-    socketState === 'disconnected'
-  ) {
-    return (
-      <span
-        role="status"
-        className="chip bg-amber-50 !px-2.5 !py-1 text-[11px] font-bold text-amber-800"
-      >
-        <RefreshCw size={12} className="animate-spin" />
-        در حال اتصال مجدد…
-      </span>
-    );
-  }
-
-  if (socketState === 'connected') {
-    return (
-      <span
-        role="status"
-        className="chip bg-emerald-50 !px-2.5 !py-1 text-[11px] font-bold text-emerald-700"
-      >
-        <Radio size={12} className="animate-pulse" />
-        زنده
-      </span>
-    );
-  }
-
-  return (
-    <span
-      role="status"
-      className="chip bg-slate-100 !px-2.5 !py-1 text-[11px] font-bold text-slate-600"
-    >
-      <Wifi size={12} />
-      آنلاین
-    </span>
-  );
+  const reconnecting = socket === 'connecting' || socket === 'reconnecting' || socket === 'disconnected';
+  const { Icon, tone, label } = !online ? states.offline : reconnecting ? states.waiting : socket === 'connected' ? states.live : states.online;
+  return <StatusBadge role="status" tone={tone}><Icon size={14} aria-hidden="true" />{label}</StatusBadge>;
 }

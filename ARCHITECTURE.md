@@ -16,6 +16,7 @@ multi-city Super-App (branches, verified second-hand goods, hourly space booking
 - Partners & Staff Frontend (`apps/partners`): Next.js 16 RTL Persian app («هومنتال همکاران») on port `3002` — role-gated portals for technicians (`TECHNICIAN`), sellers (`SELLER`), branch admins (`BRANCH_ADMIN`), and super admins (`SUPER_ADMIN`)
 - Shared Packages (`packages/*`):
   - `packages/shared` (`@homental/shared`): domain & partner-supply types, role metadata, 12-state order metadata, Persian formatters, schema icon mappings
+  - `packages/ui` (`@homental/ui`) provides server-compatible controls and explicit client subpaths for dialogs, OTP and PWA registration. Both portals consume the shared CSS tokens and Tailwind preset.
   - `packages/api-client` (`@homental/api-client`): typed `/api/v1` HTTP client with single-flight refresh rotation, `/dispatch` Socket.io hook, parameterized Zustand auth store factory (per-app `storageKey`)
   - `packages/device-bridge` (`@homental/device-bridge`): SSR-safe platform abstraction (`web` / `android-capacitor` / `ios-capacitor`) with camera, geolocation, push, and 3D space-scanner capability hooks
 - Database: PostgreSQL 16 + PostGIS, Prisma ORM (BigInt money, JSONB schemas)
@@ -82,6 +83,7 @@ homental/
 │   └── partners/                 Next.js 16 RTL Persian partner/staff app «هومنتال همکاران» (:3002) + Dockerfile
 └── packages/
     ├── shared/                   @homental/shared — domain/partner types, roles, order states, Persian formatters, icons
+    ├── ui/                       @homental/ui — portal components and shell behavior
     ├── api-client/               @homental/api-client — HTTP client, Socket.io hook, parameterized Zustand auth store
     └── device-bridge/            @homental/device-bridge — Capacitor/Web platform & capability abstractions
 ```

@@ -1,7 +1,10 @@
 'use client';
 
+import { Field } from '@homental/ui';
+import { Dialog } from '@homental/ui/dialog';
+
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Edit3, Globe, Loader2, Plus, Store, X } from 'lucide-react';
+import { Building2, Edit3, Globe, Loader2, Plus, Store } from 'lucide-react';
 import { api, ApiError, type AdminBranch, type AdminCity } from '@homental/api-client';
 import { toLatinDigits, toPersianDigits } from '@homental/shared';
 
@@ -373,62 +376,65 @@ export function CitiesBranchesTab() {
 
       {/* Add City Modal */}
       {cityModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => busyKey !== 'city-submit' && setCityModalOpen(false)}
-        >
-          <div className="card w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-800">افزودن شهر جدید</h3>
-              <button type="button" onClick={() => setCityModalOpen(false)} aria-label="بستن">
-                <X size={16} className="text-slate-400" />
-              </button>
-            </div>
-            <input
-              dir="ltr"
-              value={cityForm.slug}
-              onChange={(e) => setCityForm({ ...cityForm, slug: e.target.value })}
-              placeholder="slug (e.g. tehran)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs focus:border-primary-400 focus:outline-none"
-            />
-            <input
-              value={cityForm.nameFa}
-              onChange={(e) => setCityForm({ ...cityForm, nameFa: e.target.value })}
-              placeholder="نام فارسی شهر (مثلاً: تهران)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-primary-400 focus:outline-none"
-            />
-            <input
-              dir="ltr"
-              value={cityForm.nameEn}
-              onChange={(e) => setCityForm({ ...cityForm, nameEn: e.target.value })}
-              placeholder="English name (Tehran)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs focus:border-primary-400 focus:outline-none"
-            />
-            <div className="grid grid-cols-3 gap-2">
+        <Dialog title="افزودن شهر جدید" onClose={() => setCityModalOpen(false)} size="compact" dismissible={busyKey !== 'city-submit'}>
+          <div className="space-y-3">
+            <Field label="شناسه شهر">
               <input
                 dir="ltr"
-                value={cityForm.centerLat}
-                onChange={(e) => setCityForm({ ...cityForm, centerLat: e.target.value })}
-                placeholder="Lat"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                value={cityForm.slug}
+                onChange={(e) => setCityForm({ ...cityForm, slug: e.target.value })}
+                placeholder="slug (e.g. tehran)"
+                className="form-field w-full text-left"
               />
+            </Field>
+            <Field label="نام فارسی شهر">
+              <input
+                value={cityForm.nameFa}
+                onChange={(e) => setCityForm({ ...cityForm, nameFa: e.target.value })}
+                placeholder="نام فارسی شهر (مثلاً: تهران)"
+                className="form-field w-full"
+              />
+            </Field>
+            <Field label="نام انگلیسی شهر">
               <input
                 dir="ltr"
-                value={cityForm.centerLng}
-                onChange={(e) => setCityForm({ ...cityForm, centerLng: e.target.value })}
-                placeholder="Lng"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                value={cityForm.nameEn}
+                onChange={(e) => setCityForm({ ...cityForm, nameEn: e.target.value })}
+                placeholder="English name (Tehran)"
+                className="form-field w-full text-left"
               />
-              <input
-                dir="ltr"
-                value={cityForm.launchOrder}
-                onChange={(e) => setCityForm({ ...cityForm, launchOrder: e.target.value })}
-                placeholder="Order"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
-              />
+            </Field>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label="عرض جغرافیایی مرکز">
+                <input
+                  dir="ltr"
+                  value={cityForm.centerLat}
+                  onChange={(e) => setCityForm({ ...cityForm, centerLat: e.target.value })}
+                  placeholder="Lat"
+                  className="form-field w-full text-left"
+                />
+              </Field>
+              <Field label="طول جغرافیایی مرکز">
+                <input
+                  dir="ltr"
+                  value={cityForm.centerLng}
+                  onChange={(e) => setCityForm({ ...cityForm, centerLng: e.target.value })}
+                  placeholder="Lng"
+                  className="form-field w-full text-left"
+                />
+              </Field>
+              <Field label="ترتیب راه‌اندازی">
+                <input
+                  dir="ltr"
+                  value={cityForm.launchOrder}
+                  onChange={(e) => setCityForm({ ...cityForm, launchOrder: e.target.value })}
+                  placeholder="Order"
+                  className="form-field w-full text-left"
+                />
+              </Field>
             </div>
             {cityModalError ? (
-              <p className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{cityModalError}</p>
+              <p role="alert" className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{cityModalError}</p>
             ) : null}
             <button
               type="button"
@@ -439,85 +445,84 @@ export function CitiesBranchesTab() {
               {busyKey === 'city-submit' ? <Loader2 size={15} className="animate-spin" /> : 'ثبت شهر'}
             </button>
           </div>
-        </div>
+        </Dialog>
       ) : null}
 
       {/* Create / Edit Branch Modal */}
       {branchModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => busyKey !== 'branch-submit' && setBranchModalOpen(false)}
-        >
-          <div
-            className="card max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-800">
-                {branchForm.id ? 'ویرایش شعبه و نرخ کمیسیون' : 'افزودن شعبه جدید'}
-              </h3>
-              <button type="button" onClick={() => setBranchModalOpen(false)} aria-label="بستن">
-                <X size={16} className="text-slate-400" />
-              </button>
-            </div>
-
+        <Dialog title={branchForm.id ? 'ویرایش شعبه و نرخ کمیسیون' : 'افزودن شعبه جدید'} onClose={() => setBranchModalOpen(false)} dismissible={busyKey !== 'branch-submit'}>
+          <div className="space-y-3">
             {!branchForm.id ? (
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={branchForm.cityId}
-                  onChange={(e) => setBranchForm({ ...branchForm, cityId: e.target.value })}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
-                >
-                  {cities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nameFa}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  dir="ltr"
-                  value={branchForm.code}
-                  onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value })}
-                  placeholder="Code (e.g. MSHD-W2)"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
-                />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field label="شهر">
+                  <select
+                    value={branchForm.cityId}
+                    onChange={(e) => setBranchForm({ ...branchForm, cityId: e.target.value })}
+                    className="form-field w-full"
+                  >
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nameFa}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="کد شعبه">
+                  <input
+                    dir="ltr"
+                    value={branchForm.code}
+                    onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value })}
+                    placeholder="Code (e.g. MSHD-W2)"
+                    className="form-field w-full text-left"
+                  />
+                </Field>
               </div>
             ) : null}
 
-            <input
-              value={branchForm.nameFa}
-              onChange={(e) => setBranchForm({ ...branchForm, nameFa: e.target.value })}
-              placeholder="نام فارسی شعبه"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-            />
-            <input
-              value={branchForm.addressFa}
-              onChange={(e) => setBranchForm({ ...branchForm, addressFa: e.target.value })}
-              placeholder="نشانی کامل شعبه"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-            />
-            <div className="grid grid-cols-3 gap-2">
+            <Field label="نام شعبه">
               <input
-                dir="ltr"
-                value={branchForm.phone}
-                onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })}
-                placeholder="Phone (+98...)"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                value={branchForm.nameFa}
+                onChange={(e) => setBranchForm({ ...branchForm, nameFa: e.target.value })}
+                placeholder="نام فارسی شعبه"
+                className="form-field w-full"
               />
+            </Field>
+            <Field label="نشانی">
               <input
-                dir="ltr"
-                value={branchForm.lat}
-                onChange={(e) => setBranchForm({ ...branchForm, lat: e.target.value })}
-                placeholder="Lat"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                value={branchForm.addressFa}
+                onChange={(e) => setBranchForm({ ...branchForm, addressFa: e.target.value })}
+                placeholder="نشانی کامل شعبه"
+                className="form-field w-full"
               />
-              <input
-                dir="ltr"
-                value={branchForm.lng}
-                onChange={(e) => setBranchForm({ ...branchForm, lng: e.target.value })}
-                placeholder="Lng"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
-              />
+            </Field>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label="شماره تماس">
+                <input
+                  dir="ltr"
+                  value={branchForm.phone}
+                  onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })}
+                  placeholder="Phone (+98...)"
+                  className="form-field w-full text-left"
+                />
+              </Field>
+              <Field label="عرض جغرافیایی">
+                <input
+                  dir="ltr"
+                  value={branchForm.lat}
+                  onChange={(e) => setBranchForm({ ...branchForm, lat: e.target.value })}
+                  placeholder="Lat"
+                  className="form-field w-full text-left"
+                />
+              </Field>
+              <Field label="طول جغرافیایی">
+                <input
+                  dir="ltr"
+                  value={branchForm.lng}
+                  onChange={(e) => setBranchForm({ ...branchForm, lng: e.target.value })}
+                  placeholder="Lng"
+                  className="form-field w-full text-left"
+                />
+              </Field>
             </div>
 
             <label className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-900">
@@ -531,54 +536,54 @@ export function CitiesBranchesTab() {
               دارای شوروم فیزیکی (شریک تجاری با کمیسیون ترجیحی)
             </label>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                <label htmlFor="branchForm-commissionRateOverride" className="mb-1 block text-[11px] font-bold text-slate-600">
                   کمیسیون اختصاصی (۰ تا ۱ — خالی = پایه)
                 </label>
-                <input
+                <input id="branchForm-commissionRateOverride"
                   dir="ltr"
                   value={branchForm.commissionRateOverride}
                   onChange={(e) =>
                     setBranchForm({ ...branchForm, commissionRateOverride: e.target.value })
                   }
                   placeholder="مثلاً 0.10"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                  className="form-field w-full text-left"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                <label htmlFor="branchForm-warrantyReserveOverride" className="mb-1 block text-[11px] font-bold text-slate-600">
                   ذخیره ضمانت (۰ تا ۱ — خالی = پایه)
                 </label>
-                <input
+                <input id="branchForm-warrantyReserveOverride"
                   dir="ltr"
                   value={branchForm.warrantyReserveOverride}
                   onChange={(e) =>
                     setBranchForm({ ...branchForm, warrantyReserveOverride: e.target.value })
                   }
                   placeholder="مثلاً 0.05"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                  className="form-field w-full text-left"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-600">
+              <label htmlFor="branchForm-serviceRadiusMeters" className="mb-1 block text-[11px] font-bold text-slate-600">
                 شعاع پوشش سرویس (متر)
               </label>
-              <input
+              <input id="branchForm-serviceRadiusMeters"
                 dir="ltr"
                 value={branchForm.serviceRadiusMeters}
                 onChange={(e) =>
                   setBranchForm({ ...branchForm, serviceRadiusMeters: e.target.value })
                 }
                 placeholder="15000"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
+                className="form-field w-full text-left"
               />
             </div>
 
             {branchModalError ? (
-              <p className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">
+              <p role="alert" className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">
                 {branchModalError}
               </p>
             ) : null}
@@ -598,7 +603,7 @@ export function CitiesBranchesTab() {
               )}
             </button>
           </div>
-        </div>
+        </Dialog>
       ) : null}
     </div>
   );

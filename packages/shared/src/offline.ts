@@ -1,3 +1,5 @@
+import { brand } from './brand';
+
 const offlineCopy = {
   customer: {
     app: 'هومنتال',
@@ -21,7 +23,7 @@ export function offlineResponse(portal: keyof typeof offlineCopy): Response {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0B1F3A">
+  <meta name="theme-color" content="${brand.ink}">
   <title>${copy.title} | ${copy.app}</title>
   <style>
     * { box-sizing: border-box; }
@@ -34,8 +36,8 @@ export function offlineResponse(portal: keyof typeof offlineCopy): Response {
       min-height: 100svh;
       display: grid;
       place-items: center;
-      background: #F6F8FB;
-      color: #0B1F3A;
+      background: ${brand.canvas};
+      color: ${brand.ink};
       font: 1rem/1.8 Vazirmatn, Tahoma, sans-serif;
     }
     main {
@@ -44,18 +46,18 @@ export function offlineResponse(portal: keyof typeof offlineCopy): Response {
       padding: 2rem;
       border-radius: 1.5rem;
       text-align: center;
-      background: white;
+      background: ${brand.white};
       box-shadow: 0 4px 20px rgb(11 31 58 / .1);
     }
     img { border-radius: .75rem; }
     h1 { margin: 1rem 0 .5rem; font-size: 1.25rem; }
     p { margin: 0 0 1.5rem; }
     a { display: block; padding: .65rem; border-radius: .9rem; color: inherit; font-weight: bold; }
-    a.retry { background: #FFCB30; color: #0B1F3A; text-decoration: none; }
+    a.retry { background: ${brand.gold}; color: ${brand.ink}; text-decoration: none; }
     a:focus-visible { outline: 3px solid #145EAB; outline-offset: 2px; }
     @media (prefers-color-scheme: dark) {
-      body.partners { background: #0B111B; color: #F1F6FD; }
-      .partners main { background: #131C2B; }
+      body.partners { background: ${brand.field}; color: ${brand.fieldText}; }
+      .partners main { background: ${brand.fieldCard}; }
     }
   </style>
 </head>

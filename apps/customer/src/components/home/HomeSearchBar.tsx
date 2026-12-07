@@ -15,14 +15,14 @@ export function HomeSearchBar({ query, setQuery }: { query: string; setQuery: (v
         <Search size={19} aria-hidden className="shrink-0 text-primary-700" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
           aria-label="جستجو در خدمات امنیتی" aria-controls="home-catalog"
-          placeholder="جستجوی خدمات" className="min-h-11 min-w-0 flex-1 rounded-lg bg-transparent text-sm text-ink placeholder:text-slate-500" />
+          placeholder="جستجوی خدمات" className="min-h-[var(--target)] min-w-0 flex-1 rounded-lg bg-transparent text-body text-heading placeholder:text-slate-500" />
         {query && (
-          <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQuery('')} className="grid min-h-11 w-8 shrink-0 place-items-center rounded-full text-slate-600">
+          <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQuery('')} className="grid min-h-[var(--target)] w-[var(--target)] shrink-0 place-items-center rounded-full text-slate-600">
             <X size={15} />
           </button>
         )}
       </div>
-      <div className="relative flex min-h-11 max-w-[32%] shrink-0 items-center gap-1 rounded-full bg-primary-50 px-2 text-xs font-bold text-primary-800 sm:px-4">
+      <div className="location-select relative flex min-h-[var(--target)] max-w-[32%] shrink-0 items-center gap-1 rounded-full bg-primary-50 px-2 text-xs font-bold text-primary-800 sm:px-4">
         <MapPin aria-hidden size={15} className="shrink-0" />
         <span className="truncate">{selectedProperty?.title ?? 'مشهد'}</span>
         <ChevronDown aria-hidden size={12} className="shrink-0" />

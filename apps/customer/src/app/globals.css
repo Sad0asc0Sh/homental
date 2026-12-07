@@ -1,11 +1,11 @@
 @import '../../../../packages/shared/styles/shell.css';
 
 input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
-div:has(> select:focus-visible) { outline: 3px solid rgb(var(--link)); outline-offset: 3px; }
+.location-select:focus-within { outline: 3px solid rgb(var(--focus)); outline-offset: 3px; }
 
 .advisor-hero {
   position: relative;
-  background: linear-gradient(106deg, #3396FF -4%, #195892 30%, #103456 55%, #0B1F3A 78%);
+  background: linear-gradient(106deg, rgb(var(--brand-blue)) -4%, #195892 30%, #103456 55%, rgb(var(--brand-ink)) 78%);
 }
 .advisor-hero::before {
   content: '';
@@ -48,9 +48,15 @@ div:has(> select:focus-visible) { outline: 3px solid rgb(var(--link)); outline-o
   inset: 2% 47% auto;
   height: 3%;
   border-radius: 2px;
-  background: #FFCB30;
+  background: rgb(var(--accent));
 }
 @media (max-width: 639px) {
-  .advisor-hero { background: linear-gradient(100deg, #3396FF -32%, #164672 28%, #0B1F3A 55%); }
+  .advisor-hero { background: linear-gradient(100deg, rgb(var(--brand-blue)) -32%, #164672 28%, rgb(var(--brand-ink)) 55%); }
   .advisor-optic { left: 2%; width: 46%; }
+}
+
+@container portal (max-width: 16rem) {
+  .advisor-optic { display: none; }
+  .advisor-hero { padding-inline: var(--screen-pad); }
+  .advisor-hero > .relative { max-width: 100%; }
 }

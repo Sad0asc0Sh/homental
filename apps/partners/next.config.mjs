@@ -8,7 +8,7 @@ const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   images: { unoptimized: true },
-  transpilePackages: ['@homental/shared', '@homental/api-client', '@homental/device-bridge'],
+  transpilePackages: ['@homental/shared', '@homental/ui', '@homental/api-client', '@homental/device-bridge'],
   outputFileTracingRoot: path.join(__dirname, '../..'),
   async headers() {
     return [

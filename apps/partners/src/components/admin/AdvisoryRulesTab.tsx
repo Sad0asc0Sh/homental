@@ -1,7 +1,10 @@
 'use client';
 
+import { Field } from '@homental/ui';
+import { Dialog } from '@homental/ui/dialog';
+
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, Save, Sparkles, X } from 'lucide-react';
+import { Loader2, Plus, Save, Sparkles } from 'lucide-react';
 import { api, ApiError, type AdminAdvisoryRule, type ServiceKey } from '@homental/api-client';
 import { toLatinDigits, toPersianDigits } from '@homental/shared';
 
@@ -319,61 +322,56 @@ export function AdvisoryRulesTab() {
 
       {/* Add Rule Modal */}
       {showAdd ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => busyId !== 'create' && setShowAdd(false)}
-        >
-          <div
-            className="card max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-800">افزودن قانون جدید JSON-Logic</h3>
-              <button type="button" onClick={() => setShowAdd(false)} aria-label="بستن">
-                <X size={16} className="text-slate-400" />
-              </button>
+        <Dialog title={<>افزودن قانون جدید <bdi dir="ltr">JSON-Logic</bdi></>} onClose={() => setShowAdd(false)} dismissible={busyId !== 'create'}>
+          <div className="space-y-3">
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label="شناسه قانون" className="sm:col-span-2">
+                <input
+                  dir="ltr"
+                  value={newRule.code}
+                  onChange={(e) => setNewRule({ ...newRule, code: e.target.value })}
+                  placeholder="CODE_UPPERCASE"
+                  className="form-field w-full text-left"
+                />
+              </Field>
+              <Field label="اولویت">
+                <input
+                  dir="ltr"
+                  value={newRule.priority}
+                  onChange={(e) => setNewRule({ ...newRule, priority: e.target.value })}
+                  placeholder="اولویت"
+                  className="form-field w-full text-left"
+                />
+              </Field>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                dir="ltr"
-                value={newRule.code}
-                onChange={(e) => setNewRule({ ...newRule, code: e.target.value })}
-                placeholder="CODE_UPPERCASE"
-                className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-xs font-bold"
-              />
-              <input
-                dir="ltr"
-                value={newRule.priority}
-                onChange={(e) => setNewRule({ ...newRule, priority: e.target.value })}
-                placeholder="اولویت"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={newRule.pillar}
-                onChange={(e) => setNewRule({ ...newRule, pillar: e.target.value })}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
-              >
-                <option value="PHYSICAL">موانع فیزیکی (PHYSICAL)</option>
-                <option value="INTRUSION">هشدار نفوذ (INTRUSION)</option>
-                <option value="MONITORING">دیده‌بانی (MONITORING)</option>
-              </select>
-              <select
-                value={newRule.suggestedServiceKey}
-                onChange={(e) =>
-                  setNewRule({ ...newRule, suggestedServiceKey: e.target.value as '' | ServiceKey })
-                }
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
-              >
-                {SERVICE_KEYS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.labelFa}
-                  </option>
-                ))}
-              </select>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label="رکن امنیت">
+                <select
+                  value={newRule.pillar}
+                  onChange={(e) => setNewRule({ ...newRule, pillar: e.target.value })}
+                  className="form-field w-full"
+                >
+                  <option value="PHYSICAL">موانع فیزیکی (PHYSICAL)</option>
+                  <option value="INTRUSION">هشدار نفوذ (INTRUSION)</option>
+                  <option value="MONITORING">دیده‌بانی (MONITORING)</option>
+                </select>
+              </Field>
+              <Field label="خدمت پیشنهادی">
+                <select
+                  value={newRule.suggestedServiceKey}
+                  onChange={(e) =>
+                    setNewRule({ ...newRule, suggestedServiceKey: e.target.value as '' | ServiceKey })
+                  }
+                  className="form-field w-full"
+                >
+                  {SERVICE_KEYS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.labelFa}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -403,54 +401,56 @@ export function AdvisoryRulesTab() {
               })}
             </div>
 
-            <textarea
-              rows={2}
-              value={newRule.suggestedActionFa}
-              onChange={(e) => setNewRule({ ...newRule, suggestedActionFa: e.target.value })}
-              placeholder="متن پیشنهاد فارسی (حداقل ۵ کاراکتر)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-            />
+            <Field label="متن پیشنهاد">
+              <textarea
+                rows={2}
+                value={newRule.suggestedActionFa}
+                onChange={(e) => setNewRule({ ...newRule, suggestedActionFa: e.target.value })}
+                placeholder="متن پیشنهاد فارسی (حداقل ۵ کاراکتر)"
+                className="form-field w-full"
+              />
+            </Field>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-600">
+              <label htmlFor="newRule-conditionJson" className="mb-1 block text-[11px] font-bold text-slate-600">
                 شرط JSON-Logic (condition)
               </label>
-              <textarea
+              <textarea id="newRule-conditionJson"
                 dir="ltr"
                 rows={4}
                 value={newRule.conditionJson}
                 onChange={(e) => setNewRule({ ...newRule, conditionJson: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-left text-[11px]"
+                className="form-field w-full font-mono text-left"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                <label htmlFor="newRule-suggestedConfigJson" className="mb-1 block text-[11px] font-bold text-slate-600">
                   پیکربندی پیشنهادی (JSON)
                 </label>
-                <input
+                <input id="newRule-suggestedConfigJson"
                   dir="ltr"
                   value={newRule.suggestedConfigJson}
                   onChange={(e) => setNewRule({ ...newRule, suggestedConfigJson: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-left text-[11px]"
+                  className="form-field w-full font-mono text-left"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                <label htmlFor="newRule-scoreImpactJson" className="mb-1 block text-[11px] font-bold text-slate-600">
                   تأثیر امتیاز (scoreImpact JSON)
                 </label>
-                <input
+                <input id="newRule-scoreImpactJson"
                   dir="ltr"
                   value={newRule.scoreImpactJson}
                   onChange={(e) => setNewRule({ ...newRule, scoreImpactJson: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-left text-[11px]"
+                  className="form-field w-full font-mono text-left"
                 />
               </div>
             </div>
 
             {modalError ? (
-              <p className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{modalError}</p>
+              <p role="alert" className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{modalError}</p>
             ) : null}
 
             <button
@@ -462,7 +462,7 @@ export function AdvisoryRulesTab() {
               {busyId === 'create' ? <Loader2 size={15} className="animate-spin" /> : 'ثبت قانون جدید'}
             </button>
           </div>
-        </div>
+        </Dialog>
       ) : null}
     </div>
   );

@@ -7,7 +7,7 @@ import { formatNumberFa, formatToman, toLatinDigits } from '@homental/shared';
 import type {
   ResolveSupplierCaseInput, SellerOfferView, SellerProfileView, SellerShipmentView, SupplierCase, SupplyProduct,
 } from '@homental/shared';
-import { WalletBalance, WalletLedger } from '@/components/wallet/WalletLedger';
+import { WalletBalance, WalletLedger } from '@homental/ui/wallet';
 import { SellerOfferForms } from '@/components/partner-supply/SellerOfferForms';
 import {
   DeliveryBadge, FULFILLMENT_STATUS, LineQuantity, PortalTabs, SupplierCaseThread, SupplyPortalAccess, supplyError, supplyField,

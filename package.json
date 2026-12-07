@@ -15,6 +15,7 @@
   ],
   "devDependencies": {
     "@playwright/test": "1.65.2",
+    "axe-core": "4.14.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -36,8 +37,8 @@
     "lint:api": "npm run lint --workspace=apps/api",
     "lint:customer": "npm run lint --workspace=apps/customer",
     "lint:partners": "npm run lint --workspace=apps/partners",
-    "lint:all": "npm run lint:api && npm run lint:customer && npm run lint:partners",
-    "typecheck:packages": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=packages/api-client && npm run typecheck --workspace=packages/device-bridge",
+    "lint:all": "npm run lint:api && npm run lint:customer && npm run lint:partners && npm run lint --workspace=packages/ui",
+    "typecheck:packages": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=packages/api-client && npm run typecheck --workspace=packages/device-bridge && npm run typecheck --workspace=packages/ui",
     "test:api": "npm test --workspace=apps/api -- --runInBand",
     "test:api:unit": "npm run test:unit --workspace=apps/api",
     "test:api:integration": "npm run test:integration --workspace=apps/api",

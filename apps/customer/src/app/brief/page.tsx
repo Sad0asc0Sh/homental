@@ -34,10 +34,10 @@ export default function BriefPage() {
   const retry = () => setAttempt((value) => value + 1);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 pb-56 pt-6 md:pb-44">
+    <main className="page-container space-y-5 pb-4 pt-6">
       <header className="mb-1 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-extrabold text-primary-950">کارنامه امنیتی و ثبت سفارش</h1>
+          <h1 className="text-page font-extrabold text-heading">کارنامه امنیتی و ثبت سفارش</h1>
           <p className="text-xs text-slate-500">خروجی مهندسی پیکربندی شما — آماده اعزام کارشناس</p>
         </div>
         <Link href="/configure" className="btn-ghost">

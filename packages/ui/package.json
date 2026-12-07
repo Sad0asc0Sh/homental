@@ -1,0 +1,30 @@
+{
+  "name": "@homental/ui",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/primitives.tsx",
+    "./dialog": "./src/Dialog.tsx",
+    "./otp": "./src/OtpDialog.tsx",
+    "./wallet": "./src/WalletLedger.tsx",
+    "./order-state": "./src/order-state.tsx",
+    "./pwa": "./src/PwaRuntime.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --config ../../apps/customer/eslint.config.mjs src"
+  },
+  "peerDependencies": { "react": "^19.0.0" },
+  "dependencies": {
+    "@homental/api-client": "*",
+    "@homental/device-bridge": "*",
+    "@homental/shared": "*",
+    "lucide-react": "^0.454.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3"
+  }
+}

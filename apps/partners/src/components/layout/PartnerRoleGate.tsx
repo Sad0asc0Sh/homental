@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ExternalLink, Loader2, LogIn, LogOut, ShieldAlert } from 'lucide-react';
+import { Feedback } from '@homental/ui';
+import { ArrowRight, ExternalLink, LogIn, LogOut, ShieldAlert } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { getPartnerRoleConfig, isRouteAllowedForPartnerRole } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
@@ -30,20 +31,18 @@ export function PartnerRoleGate({ children }: { children: ReactNode }) {
   if (!hasHydrated) {
     return (
       <main className="mx-auto max-w-2xl px-4 pt-10">
-        <div className="card flex items-center justify-center py-12 text-slate-400">
-          <Loader2 className="animate-spin" size={24} />
-        </div>
+        <Feedback kind="loading">در حال بارگیری پنل…</Feedback>
       </main>
     );
   }
 
   if (user?.role === 'CUSTOMER') {
     return (
-      <main className="mx-auto max-w-lg px-4 pt-12 text-center">
+      <main className="page-container max-w-lg pt-12 text-center">
         <section className="card space-y-4">
           <ShieldAlert size={32} className="mx-auto text-amber-600" />
           <div className="space-y-2">
-            <h1 className="text-lg font-extrabold text-primary-950">
+            <h1 className="text-section font-extrabold text-heading">
               دسترسی ویژه همکاران و مدیران هومنتال
             </h1>
             <p className="text-sm leading-6 text-slate-600">
@@ -74,7 +73,7 @@ export function PartnerRoleGate({ children }: { children: ReactNode }) {
     const config = getPartnerRoleConfig(user.role);
     if (!config) {
       return (
-        <main className="mx-auto max-w-lg px-4 pt-12 text-center">
+        <main className="page-container max-w-lg pt-12 text-center">
           <section className="card space-y-4">
             <ShieldAlert size={30} className="mx-auto text-red-500" />
             <p className="text-sm font-bold text-red-600">
@@ -91,7 +90,7 @@ export function PartnerRoleGate({ children }: { children: ReactNode }) {
 
     if (!isRouteAllowedForPartnerRole(user.role, pathname)) {
       return (
-        <main className="mx-auto max-w-lg px-4 pt-12 text-center">
+        <main className="page-container max-w-lg pt-12 text-center">
           <section className="card space-y-4">
             <ShieldAlert size={30} className="mx-auto text-red-500" />
             <div className="space-y-1.5">
@@ -123,7 +122,7 @@ export function PartnerRoleGate({ children }: { children: ReactNode }) {
 
   if (pathname !== '/') {
     return (
-      <main className="mx-auto max-w-lg px-4 pt-12 text-center">
+      <main className="page-container max-w-lg pt-12 text-center">
         <section className="card space-y-4">
           <h1 className="text-base font-extrabold text-primary-950">ورود به هومنتال همکاران</h1>
           <p className="text-xs leading-6 text-slate-500">

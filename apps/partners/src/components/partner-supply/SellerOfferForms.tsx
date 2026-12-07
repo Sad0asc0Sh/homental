@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Checkbox } from '@homental/ui';
 import { Plus } from 'lucide-react';
 import { api } from '@homental/api-client';
 import { formatNumberFa, formatToman, toLatinDigits } from '@homental/shared';
@@ -75,9 +76,7 @@ function EditOffer({ offer, onSaved }: { offer: SellerOfferView; onSaved: (offer
       <OfferPriceAndStock price={price} stock={stock} setPrice={setPrice} setStock={setStock} busy={busy} />
       <p className="text-xs text-slate-500">قابل فروش {formatNumberFa(offer.availableQty)} · رزروشده {formatNumberFa(offer.reservedQty)}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-xs font-bold">
-          <input type="checkbox" checked={active} disabled={busy} onChange={(event) => setActive(event.target.checked)} /> فعال در فروشگاه
-        </label>
+        <Checkbox label="فعال در فروشگاه" checked={active} disabled={busy} onChange={(event) => setActive(event.target.checked)} />
         <button type="submit" disabled={busy || !changed} className="btn-primary !py-2 text-xs">ذخیره</button>
       </div>
       {!payload && Number(stock) < offer.reservedQty ? <p className="text-xs text-amber-800">موجودی کل باید حداقل برابر مقدار رزروشده باشد.</p> : null}
@@ -129,9 +128,7 @@ function CreateOffer({ products, onClose, onSaved }: {
             onChange={(event) => setSellerSku(event.target.value)} className={supplyField} />
         </label>
         <OfferPriceAndStock price={price} stock={stock} setPrice={setPrice} setStock={setStock} busy={busy} />
-        <label className="flex items-center gap-2 text-xs font-bold">
-          <input type="checkbox" checked={active} disabled={busy} onChange={(event) => setActive(event.target.checked)} /> فعال در فروشگاه
-        </label>
+        <Checkbox label="فعال در فروشگاه" checked={active} disabled={busy} onChange={(event) => setActive(event.target.checked)} />
         <button type="submit" className="btn-primary w-full" disabled={busy || !payload || !productId || !sellerSku.trim()}>افزودن</button>
         {error ? <p role="alert" className="text-xs text-red-700">{error}</p> : null}
       </form>

@@ -44,7 +44,8 @@ function BuildingContextBar() {
         min={0}
         value={unitsCount}
         onChange={(event) => setBuildingContextValue('unitsCount', Number(event.target.value))}
-        className="tabular-fa w-24 rounded-xl border border-slate-200 px-3 py-2 text-center font-bold focus:border-primary-400 focus:outline-none"
+        className="form-field tabular-fa w-24 text-center font-bold"
+        aria-label={locationType === 'APARTMENT' ? 'تعداد واحدها' : 'دهانه و بار تردد'}
         placeholder={toPersianDigits('۰')}
       />
     </div>
@@ -71,10 +72,10 @@ export default function ConfigurePage() {
   const chosen = catalog?.pillars.flatMap((p) => p.services).filter((s) => selected[s.key]?.enabled) ?? [];
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-56 pt-6 md:pb-40">
+    <main className="page-container pb-4 pt-6">
       <header className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-extrabold text-primary-950">اتاق طراحی امنیت</h1>
+          <h1 className="text-page font-extrabold text-heading">اتاق طراحی امنیت</h1>
           <p className="text-xs text-slate-500">
             سرویس‌ها را ترکیب کنید؛ کارنامه امنیتی و قیمت به‌صورت زنده به‌روز می‌شود.
           </p>
@@ -87,7 +88,7 @@ export default function ConfigurePage() {
           <label htmlFor="advisor-location" className="text-sm font-bold">برای چه مکانی طراحی می‌کنید؟</label>
           <select id="advisor-location" value={locationType ?? ''} disabled={!catalog || isLoadingCatalog}
             onChange={(event) => void loadCatalog(event.target.value as LocationType, enabledServiceKeys(useAdvisorStore.getState()).length === 0)}
-            className="min-h-11 rounded-xl border border-slate-200 bg-surface px-3 text-sm">
+            className="form-field">
             <option value="" disabled>انتخاب نوع مکان</option>
             {LOCATION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value} disabled={chosen.some((s) => !s.supportedLocationTypes.includes(option.value))}>

@@ -1,10 +1,13 @@
 'use client';
 
+import { Field } from '@homental/ui';
+import { Dialog } from '@homental/ui/dialog';
+
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, LogIn, Plus, Radio, RefreshCw, X } from 'lucide-react';
+import { Loader2, LogIn, Plus, Radio, RefreshCw } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { PropertySummaryCard } from '@/components/orders/PropertySummaryCard';
-import { StateBadge, STATE_LABELS } from '@/components/orders/order-state';
+import { StateBadge, STATE_LABELS } from '@homental/ui/order-state';
 import {
   api,
   ApiError,
@@ -77,18 +80,9 @@ function BranchOrderDetailModal({ orderId, onClose }: { orderId: string; onClose
   }, [orderId]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onClose}>
-      <div className="card max-h-[85vh] w-full max-w-lg space-y-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-primary-950">
-            {detail ? `پرونده ${detail.orderNumber}` : 'جزئیات پرونده سفارش'}
-          </h3>
-          <button type="button" onClick={onClose} aria-label="بستن" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-            <X size={18} />
-          </button>
-        </div>
-
-        {error ? <p className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
+    <Dialog title={detail ? <>پرونده <bdi dir="ltr">{detail.orderNumber}</bdi></> : 'جزئیات پرونده سفارش'} onClose={onClose}>
+      <div className="space-y-3">
+        {error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
         {!detail && !error ? (
           <div className="flex justify-center py-8 text-slate-400">
             <Loader2 size={22} className="animate-spin" />
@@ -146,7 +140,7 @@ function BranchOrderDetailModal({ orderId, onClose }: { orderId: string; onClose
           </div>
         ) : null}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -515,54 +509,53 @@ function Tab2Technicians({ userRole }: { userRole: string }) {
       )}
 
       {showAdd ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => !busy && setShowAdd(false)}
-        >
-          <div className="card w-full max-w-sm space-y-3" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-800">افزودن تکنسین جدید</h3>
-              <button type="button" onClick={() => !busy && setShowAdd(false)} aria-label="بستن">
-                <X size={16} className="text-slate-400" />
-              </button>
-            </div>
+        <Dialog title="افزودن تکنسین جدید" onClose={() => setShowAdd(false)} size="compact" dismissible={!busy}>
+          <div className="space-y-3">
             {userRole === 'SUPER_ADMIN' && branches.length > 0 ? (
-              <select
-                value={form.branchId}
-                onChange={(e) => setForm({ ...form, branchId: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 focus:border-primary-400 focus:outline-none"
-              >
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.nameFa} ({branch.code})
-                  </option>
-                ))}
-              </select>
+              <Field label="شعبه">
+                <select
+                  value={form.branchId}
+                  onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                  className="form-field w-full"
+                >
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.nameFa} ({branch.code})
+                    </option>
+                  ))}
+                </select>
+              </Field>
             ) : branches[0] ? (
               <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">
                 شعبه: {branches[0].nameFa}
               </p>
             ) : null}
-            <input
-              dir="ltr"
-              inputMode="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="09123456789"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-left text-sm focus:border-primary-400 focus:outline-none"
-            />
-            <input
-              value={form.firstName}
-              onChange={(e) => setForm({ ...form, firstName: e.target.value })}
-              placeholder="نام"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary-400 focus:outline-none"
-            />
-            <input
-              value={form.lastName}
-              onChange={(e) => setForm({ ...form, lastName: e.target.value })}
-              placeholder="نام خانوادگی"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary-400 focus:outline-none"
-            />
+            <Field label="شماره موبایل">
+              <input
+                dir="ltr"
+                inputMode="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="09123456789"
+                className="form-field w-full text-left"
+              />
+            </Field>
+            <Field label="نام">
+              <input
+                value={form.firstName}
+                onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                placeholder="نام"
+                className="form-field w-full"
+              />
+            </Field>
+            <Field label="نام خانوادگی">
+              <input
+                value={form.lastName}
+                onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                placeholder="نام خانوادگی"
+                className="form-field w-full"
+              />
+            </Field>
             <div className="space-y-1.5">
               <p className="text-xs font-bold text-slate-600">مهارت‌ها:</p>
               <div className="flex flex-wrap gap-2">
@@ -590,7 +583,7 @@ function Tab2Technicians({ userRole }: { userRole: string }) {
               </div>
             </div>
             {modalError ? (
-              <p className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{modalError}</p>
+              <p role="alert" className="rounded-xl bg-red-50 p-2.5 text-xs font-bold text-red-600">{modalError}</p>
             ) : null}
             <button
               type="button"
@@ -601,7 +594,7 @@ function Tab2Technicians({ userRole }: { userRole: string }) {
               {busy ? <Loader2 size={15} className="animate-spin" /> : 'ثبت تکنسین'}
             </button>
           </div>
-        </div>
+        </Dialog>
       ) : null}
     </div>
   );

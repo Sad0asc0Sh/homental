@@ -144,9 +144,9 @@ export function FinanceTab() {
       </section>
 
       {/* Per-branch dual-commission comparison */}
-      <section className="card overflow-x-auto !p-0">
+      <section tabIndex={0} aria-labelledby="branch-finance-title" className="card overflow-x-auto !p-0">
         <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-extrabold text-slate-800">
+          <h2 id="branch-finance-title" className="text-sm font-extrabold text-slate-800">
             عملکرد مالی و مدل کمیسیون دوگانه شعب
           </h2>
           <p className="mt-0.5 text-[11px] text-slate-500">

@@ -1,8 +1,9 @@
+import { brand } from '@homental/shared';
 import type { Metadata, Viewport } from 'next';
 import { CustomerBottomNav } from '@/components/layout/CustomerBottomNav';
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { CustomerRoleGate } from '@/components/layout/CustomerRoleGate';
-import { PwaRuntime } from '@/components/layout/PwaRuntime';
+import { PwaRuntime } from '@homental/ui/pwa';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -25,19 +26,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0B1F3A',
+  themeColor: brand.ink,
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
       <body className="min-h-[100dvh] font-sans">
+        <a href="#portal-content" className="skip-link">رفتن به محتوای اصلی</a>
         <PwaRuntime />
         <CustomerHeader />
-        <div className="safe-bottom-nav-offset md:pb-0">
+        <div id="portal-content" tabIndex={-1} className="safe-bottom-nav-offset">
           <CustomerRoleGate>{children}</CustomerRoleGate>
         </div>
         <CustomerBottomNav />

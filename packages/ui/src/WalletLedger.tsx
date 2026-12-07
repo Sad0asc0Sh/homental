@@ -1,17 +1,18 @@
 import { ArrowDownToLine, ArrowUpFromLine, Lock } from 'lucide-react';
 import type { WalletMe } from '@homental/api-client';
-import { formatNumberFa, formatToman, WALLET_TX_TYPE_FA } from '@homental/shared';
+import { MoneyDisplay } from './primitives';
+import { formatNumberFa, WALLET_TX_TYPE_FA } from '@homental/shared';
 
 export function WalletBalance({ data }: { data: WalletMe | null }) {
   return (
     <section className="card grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="rounded-xl bg-primary-50 p-4">
         <p className="text-xs text-slate-500">موجودی قابل هزینه</p>
-        <p className="tabular-fa mt-1 text-lg font-extrabold text-primary-950">{formatToman(data?.wallet.balance ?? '0', 'full')}</p>
+        <p className="tabular-fa mt-1 text-money font-extrabold text-primary-950"><MoneyDisplay value={data?.wallet.balance ?? '0'} /></p>
       </div>
       <div className="rounded-xl bg-amber-50 p-4">
         <p className="flex items-center gap-1 text-xs text-amber-800"><Lock size={13} /> مبلغ در امانت</p>
-        <p className="tabular-fa mt-1 text-lg font-extrabold text-amber-900">{formatToman(data?.wallet.heldInEscrow ?? '0', 'full')}</p>
+        <p className="tabular-fa mt-1 text-money font-extrabold text-amber-900"><MoneyDisplay value={data?.wallet.heldInEscrow ?? '0'} /></p>
       </div>
     </section>
   );
@@ -31,22 +32,22 @@ export function WalletLedger({ data, onPage, loading }: { data: WalletMe; onPage
               <div className="flex min-w-0 items-center gap-2">
                 <span className={'shrink-0 rounded-lg bg-white p-2 ' + (credit ? 'text-emerald-700' : 'text-slate-600')}><Icon size={15} /></span>
                 <div>
-                  <p className="text-xs font-bold">{WALLET_TX_TYPE_FA[entry.type] ?? entry.type}</p>
+                  <p className="text-xs font-bold"><bdi>{WALLET_TX_TYPE_FA[entry.type] ?? entry.type}</bdi></p>
                   <p className="break-words text-xs text-slate-600">{entry.description}</p>
                   <time dateTime={entry.createdAt} className="text-xs text-slate-500">{new Date(entry.createdAt).toLocaleDateString('fa-IR')}</time>
                 </div>
               </div>
-              <div className="tabular-fa text-left">
+              <div className="tabular-fa min-w-0 text-end">
                 <p className={'text-sm font-extrabold ' + (credit ? 'text-emerald-700' : 'text-slate-800')}>
-                  {credit ? '+ ' : amount < BigInt(0) ? '− ' : ''}{formatToman((amount < BigInt(0) ? -amount : amount).toString(), 'full')}
+                  <MoneyDisplay sign={credit ? '+ ' : amount < BigInt(0) ? '− ' : ''} value={(amount < BigInt(0) ? -amount : amount).toString()} />
                 </p>
-                <p className="text-xs text-slate-500">مانده · {formatToman(entry.balanceAfter, 'full')}</p>
+                <p className="text-xs text-slate-500">مانده · <MoneyDisplay value={entry.balanceAfter} /></p>
               </div>
             </li>
           );
         })}
       </ul>
-      {data.transactions.length === 0 ? <p className="text-sm text-slate-500">تراکنشی ثبت نشده است.</p> : null}
+      {data.transactions.length === 0 ? <p className="text-sm text-slate-500" role="status">تراکنشی ثبت نشده است.</p> : null}
       <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <p>{formatNumberFa(data.total)} تراکنش</p>
         {onPage && data.total > data.limit ? (

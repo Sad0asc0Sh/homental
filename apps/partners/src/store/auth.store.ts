@@ -2,7 +2,8 @@
 
 import { createAuthStore } from '@homental/api-client';
 
-export const PARTNERS_AUTH_STORAGE_KEY = 'homental-partners-auth';
+import { PARTNERS_AUTH_STORAGE_KEY } from '@/lib/field-mode';
+export { PARTNERS_AUTH_STORAGE_KEY };
 
 export const useAuthStore = createAuthStore({
   storageKey: PARTNERS_AUTH_STORAGE_KEY,

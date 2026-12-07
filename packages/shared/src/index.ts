@@ -6,3 +6,5 @@ export * from './order-states';
 export * from './format';
 export * from './offline';
 export * from './icons';
+
+export { brand } from './brand';

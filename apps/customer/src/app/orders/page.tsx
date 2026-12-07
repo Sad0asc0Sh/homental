@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Loader2, LogIn, RefreshCw } from 'lucide-react';
 import { AuthModal } from '@/components/brief/AuthModal';
-import { StateBadge } from '@/components/orders/order-state';
+import { StateBadge } from '@homental/ui/order-state';
 import { api, type OrderRow, type OrdersPage as OrdersPageData } from '@homental/api-client';
 import { formatToman, toPersianDigits } from '@homental/shared';
 import { useAuthStore } from '@/store/auth.store';

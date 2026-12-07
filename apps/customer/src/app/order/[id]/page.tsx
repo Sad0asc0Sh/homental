@@ -1,12 +1,15 @@
 'use client';
 
+import { Field } from '@homental/ui';
+import { Dialog } from '@homental/ui/dialog';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Box, Building2, Loader2, LogIn, MapPin, Radio, RefreshCw, ShieldCheck, Star, X } from 'lucide-react';
+import { Box, Building2, Loader2, LogIn, MapPin, Radio, RefreshCw, ShieldCheck, Star } from 'lucide-react';
 import { AuthModal } from '@/components/brief/AuthModal';
 import { MeteredAdjustmentCard } from '@/components/orders/MeteredAdjustmentCard';
-import { StateBadge, STATE_LABELS } from '@/components/orders/order-state';
+import { StateBadge, STATE_LABELS } from '@homental/ui/order-state';
 import { ESCROW_AT_SUBMIT, TransparentInvoice } from '@/components/orders/TransparentInvoice';
 import {
   api,
@@ -370,17 +373,8 @@ function CancelCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
       </button>
 
       {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => !busy && setOpen(false)}
-        >
-          <div className="card w-full max-w-sm space-y-3" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-red-600">لغو پرونده امنیتی</p>
-              <button type="button" onClick={() => !busy && setOpen(false)} aria-label="بستن">
-                <X size={16} className="text-slate-400" />
-              </button>
-            </div>
+        <Dialog title="لغو پرونده امنیتی" onClose={() => setOpen(false)} size="compact" role="alertdialog" dismissible={!busy}>
+          <div className="space-y-3">
             {order.escrowStatus === 'OPEN' || (!order.invoice && order.state === 'QUOTE_APPROVED') ? (
               <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
                 مبلغ مسدودشده در اسکرو بلافاصله به کیف پول شما بازگردانده می‌شود.
@@ -390,13 +384,15 @@ function CancelCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
                 پیش از شروع اجرای نصب، لغو سفارش بدون جریمه انجام می‌شود.
               </p>
             )}
-            <input
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="دلیل لغو (اختیاری)"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary-400 focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-2">
+            <Field label="دلیل لغو (اختیاری)">
+              <input
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="دلیل لغو (اختیاری)"
+                className="form-field w-full"
+              />
+            </Field>
+            <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -414,9 +410,9 @@ function CancelCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
                 {busy ? <Loader2 size={15} className="mx-auto animate-spin" /> : 'تأیید لغو سفارش'}
               </button>
             </div>
-            {error ? <p className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
           </div>
-        </div>
+        </Dialog>
       ) : null}
     </section>
   );

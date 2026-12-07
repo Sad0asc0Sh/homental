@@ -1,5 +1,3 @@
-'use client';
-
 import { getOrderStateMeta, ORDER_STATE_META } from '@homental/shared';
 
 export function StateBadge({ state }: { state: string }) {

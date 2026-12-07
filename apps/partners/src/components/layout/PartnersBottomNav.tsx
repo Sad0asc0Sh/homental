@@ -16,7 +16,7 @@ export function PartnersBottomNav() {
   if (!role?.navItems.length || path === '/offline') return null;
   const active = activePartnerTab(role, path);
   return (
-    <nav aria-label="منوی پایین همکاران هومنتال" className="floating-nav glass-light grid-flow-col auto-cols-fr dark:glass-dark"
+    <nav aria-label="منوی پایین همکاران هومنتال" className="floating-nav grid-flow-col auto-cols-fr"
       style={{ maxWidth: `${role.navItems.length * 7.5}rem` }}>
       {role.navItems.map(({ href, iconKey, mobileLabelFa }) => {
         const Icon = ICONS[iconKey];

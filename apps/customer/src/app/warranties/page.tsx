@@ -1,7 +1,10 @@
 'use client';
 
+import { Field } from '@homental/ui';
+import { Dialog } from '@homental/ui/dialog';
+
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, Loader2, LogIn, RefreshCw, ShieldCheck, Wrench, X } from 'lucide-react';
+import { Loader2, LogIn, RefreshCw, ShieldCheck, Wrench } from 'lucide-react';
 import { AuthModal } from '@/components/brief/AuthModal';
 import { api, ApiError, type WarrantyCard } from '@homental/api-client';
 import { formatToman, toPersianDigits } from '@homental/shared';
@@ -134,24 +137,17 @@ function ClaimModal({ card, onClose, onDone }: { card: WarrantyCard; onClose: ()
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onClose}>
-      <div className="card w-full max-w-sm space-y-3" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
-            <BadgeCheck size={16} className="text-amber-500" />
-            تیکت خرابی ضمانت — {card.policyNumber}
-          </h3>
-          <button type="button" onClick={onClose} aria-label="بستن">
-            <X size={16} className="text-slate-400" />
-          </button>
-        </div>
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          rows={3}
-          placeholder="شرح مشکل را بنویسید (حداقل ۵ کاراکتر — مثلاً: آژیر بیرونی صدا ندارد)"
-          className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary-400 focus:outline-none"
-        />
+    <Dialog title={<>تیکت خرابی ضمانت — <bdi dir="ltr">{card.policyNumber}</bdi></>} onClose={onClose} size="compact">
+      <div className="space-y-3">
+        <Field label="شرح مشکل">
+          <textarea
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={3}
+            placeholder="شرح مشکل را بنویسید (حداقل ۵ کاراکتر — مثلاً: آژیر بیرونی صدا ندارد)"
+            className="form-field w-full"
+          />
+        </Field>
         <button
           type="button"
           onClick={submit}
@@ -160,9 +156,9 @@ function ClaimModal({ card, onClose, onDone }: { card: WarrantyCard; onClose: ()
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : 'ثبت تیکت'}
         </button>
-        {error ? <p className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">{error}</p> : null}
       </div>
-    </div>
+    </Dialog>
   );
 }
 

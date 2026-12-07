@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { brand } from '@homental/shared';
+import { IconButton } from '@homental/ui';
+import { FIELD_MODE_PREFIX } from '@/lib/field-mode';
 import { Moon, Sun } from 'lucide-react';
 import { getPartnerRoleConfig } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
@@ -31,13 +34,17 @@ function readMode(key: string, fallback: FieldMode) {
 export function FieldModeToggle() {
   const user = useAuthStore((s) => s.user);
   const fallback = getPartnerRoleConfig(user?.role)?.defaultFieldMode ?? 'light';
-  const key = `homental-partners-field-mode:${user?.id ?? 'guest'}`;
+  const key = `${FIELD_MODE_PREFIX}${user?.id ?? 'guest'}`;
   const mode = useSyncExternalStore(subscribe, () => readMode(key, fallback), () => 'light' as const);
   const dark = mode === 'dark';
-  useEffect(() => {
-    document.documentElement.dataset.fieldMode = mode;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B111B' : '#0B1F3A');
-  }, [mode, dark]);
+  useLayoutEffect(() => {
+    // During hydration React first renders the server snapshot. Read the current account
+    // here so this effect cannot overwrite the pre-paint choice with the guest theme.
+    const account = useAuthStore.getState().user;
+    const current = readMode(FIELD_MODE_PREFIX + (account?.id ?? 'guest'), getPartnerRoleConfig(account?.role)?.defaultFieldMode ?? 'light');
+    document.documentElement.dataset.fieldMode = current;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', current === 'dark' ? brand.field : brand.ink);
+  }, [mode, user]);
 
   function toggle() {
     const next = dark ? 'light' : 'dark';
@@ -49,10 +56,9 @@ export function FieldModeToggle() {
   }
 
   return (
-    <button type="button" onClick={toggle} aria-label="حالت تاریک میدانی" aria-pressed={dark}
-      title={dark ? 'استفاده از حالت روشن' : 'استفاده از حالت تاریک میدانی'}
-      className="btn-ghost min-w-11 rounded-full !p-2">
+    <IconButton onClick={toggle} label="حالت تاریک میدانی" aria-pressed={dark}
+      title={dark ? 'استفاده از حالت روشن' : 'استفاده از حالت تاریک میدانی'}>
       {dark ? <Sun size={18} className="text-gold" /> : <Moon size={18} />}
-    </button>
+    </IconButton>
   );
 }

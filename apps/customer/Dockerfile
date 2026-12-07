@@ -7,6 +7,7 @@ COPY apps/api/package.json ./apps/api/package.json
 COPY apps/customer/package.json ./apps/customer/package.json
 COPY apps/partners/package.json ./apps/partners/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 COPY packages/device-bridge/package.json ./packages/device-bridge/package.json
 RUN npm ci --workspace=apps/customer --no-audit --no-fund
