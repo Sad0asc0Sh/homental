@@ -40,7 +40,7 @@ export const ORDER_PROJECTION_INCLUDE = {
     },
   },
   priceRevisions: { include: { addons: { orderBy: { lineKey: 'asc' } } } },
-  escrowPosition: { select: { status: true } },
+  escrowPosition: { select: { status: true, heldAmount: true } },
   meteredAdjustments: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
 } as const satisfies Prisma.ServiceOrderInclude;
 
@@ -219,7 +219,7 @@ export function toTechnicianOrderView(order: ProjectedOrder) {
     serialsRequired,
     checklistStatus: order.privacyChecklistSignedAt ? 'SIGNED' : 'PENDING',
     handoverStatus: order.state === 'COMPLETED_WARRANTY_ACTIVE' ? 'COMPLETED' :
-      order.state === 'HANDOVER_OTP_PENDING' ? 'OTP_PENDING' : 'PENDING',
+      order.handoverOtpHash ? 'OTP_PENDING' : 'PENDING',
   };
 }
 

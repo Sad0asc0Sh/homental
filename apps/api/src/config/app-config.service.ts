@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Env, loadEnv } from './env.schema';
+import { type Env, loadEnv, localProvidersEnabled } from './env.schema';
 
 /**
  * Typed, validated application configuration.
@@ -18,8 +18,16 @@ export class AppConfigService {
     return this.env.NODE_ENV;
   }
 
-  get isProduction(): boolean {
-    return this.env.NODE_ENV === 'production';
+  get appEnv(): Env['APP_ENV'] {
+    return this.env.APP_ENV;
+  }
+
+  get allowLocalProviders(): boolean {
+    return localProvidersEnabled(this.env);
+  }
+
+  get enableSwagger(): boolean {
+    return this.env.ENABLE_SWAGGER;
   }
 
   get port(): number {
@@ -32,6 +40,10 @@ export class AppConfigService {
 
   get redisUrl(): string {
     return this.env.REDIS_URL;
+  }
+
+  get trustedProxies(): string[] {
+    return this.env.TRUST_PROXY;
   }
 
   get corsOrigins(): string[] {

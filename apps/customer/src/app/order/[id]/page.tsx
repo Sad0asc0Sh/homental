@@ -1,6 +1,6 @@
 'use client';
 
-import { Field } from '@homental/ui';
+import { Button, Field, InlineAlert } from '@homental/ui';
 import { Dialog } from '@homental/ui/dialog';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Box, Building2, Loader2, LogIn, MapPin, Radio, RefreshCw, ShieldCheck, Star } from 'lucide-react';
 import { AuthModal } from '@/components/brief/AuthModal';
+import { isMapPoint, LocationMap } from '@/components/location/LocationMap';
 import { MeteredAdjustmentCard } from '@/components/orders/MeteredAdjustmentCard';
 import { StateBadge, STATE_LABELS } from '@homental/ui/order-state';
 import { ESCROW_AT_SUBMIT, TransparentInvoice } from '@/components/orders/TransparentInvoice';
@@ -72,6 +73,7 @@ const ESCROW_NOTES = {
 
 function resolveTimelineIndex(state: string): number {
   if (state === 'BRANCH_QUEUE') return 1;
+  if (state === 'DISPUTED') return TIMELINE.indexOf('IN_PROGRESS');
   return TIMELINE.indexOf(state as (typeof TIMELINE)[number]);
 }
 
@@ -375,7 +377,11 @@ function CancelCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
       {open ? (
         <Dialog title="لغو پرونده امنیتی" onClose={() => setOpen(false)} size="compact" role="alertdialog" dismissible={!busy}>
           <div className="space-y-3">
-            {order.escrowStatus === 'OPEN' || (!order.invoice && order.state === 'QUOTE_APPROVED') ? (
+            {BigInt(order.cancellationVisitFee ?? '0') > BigInt(0) ? (
+              <p className="rounded-xl bg-warning-soft p-3 text-small font-bold text-warning">
+                هزینه مراجعه {formatToman(order.cancellationVisitFee ?? '0', 'full')} است. مانده امانت به کیف پول شما بازمی‌گردد.
+              </p>
+            ) : order.escrowStatus === 'OPEN' || (!order.invoice && order.state === 'QUOTE_APPROVED') ? (
               <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
                 مبلغ مسدودشده در اسکرو بلافاصله به کیف پول شما بازگردانده می‌شود.
               </p>
@@ -416,6 +422,32 @@ function CancelCard({ order, onDone }: { order: OrderDetail; onDone: () => void 
       ) : null}
     </section>
   );
+}
+
+function DisputeCard({ orderId, onDone }: { orderId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !reason.trim()) return;
+    setBusy(true);
+    setError('');
+    try { await api.openDispute(orderId, reason.trim()); setOpen(false); onDone(); }
+    catch (failure) { setError(failure instanceof ApiError ? failure.message : 'ثبت اختلاف ناموفق بود.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="card">
+    <Button variant="secondary" onClick={() => setOpen(true)}>ثبت اختلاف سفارش</Button>
+    {open && <Dialog title="ثبت اختلاف سفارش" onClose={() => setOpen(false)} dismissible={!busy}>
+      <form onSubmit={(event) => void submit(event)} className="space-y-3">
+        <Field label="دلیل اختلاف"><textarea className="form-field" value={reason} maxLength={1000} required onChange={(event) => setReason(event.target.value)} /></Field>
+        {error && <InlineAlert>{error}</InlineAlert>}
+        <Button type="submit" loading={busy} disabled={!reason.trim()}>ارسال برای رسیدگی</Button>
+      </form>
+    </Dialog>}
+  </section>;
 }
 
 function ReviewCard({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
@@ -530,10 +562,10 @@ function OrderTrackingView({ id }: { id: string }) {
       if (!payload.orderId || payload.orderId === id) refetch();
     },
     EXPERT_ASSIGNED: (payload) => {
-      if (!payload.orderId || payload.orderId === id) refetch();
+      if (!payload.orderId || payload.orderId === id) { setCoords(null); refetch(); }
     },
     EXPERT_LOCATION_UPDATE: (payload) => {
-      if (!payload.orderId || payload.orderId === id) setCoords(payload);
+      if (payload.orderId === id && isMapPoint(payload)) setCoords(payload);
     },
     FINAL_QUOTE_READY: (payload) => {
       if (!payload.orderId || payload.orderId === id) refetch();
@@ -548,6 +580,7 @@ function OrderTrackingView({ id }: { id: string }) {
       const parsed = parseNotificationPayload(raw);
       const targetOrderId = parsed?.data?.orderId;
       if (!targetOrderId || targetOrderId === id) {
+        if (parsed?.data?.state === 'BRANCH_QUEUE') setCoords(null);
         refetch();
       }
     },
@@ -608,8 +641,11 @@ function OrderTrackingView({ id }: { id: string }) {
   const isCustomer = user.role === 'CUSTOMER';
   const stateTransitions = order.stateTransitions ?? [];
   const cancelReason = stateTransitions.findLast((transition) => transition.toState === 'CANCELLED')?.reason;
-  const escrowNote = order.escrowStatus ? ESCROW_NOTES[order.escrowStatus] :
+  const escrowNote = order.state === 'CANCELLED' && order.escrowStatus === 'SETTLED'
+    ? 'هزینه مراجعه یا مبلغ توافق‌شده از امانت پرداخت شد. مانده امانت، در صورت وجود، به کیف پول برگشت.'
+    : order.escrowStatus ? ESCROW_NOTES[order.escrowStatus] :
     order.state === 'CANCELLED' ? 'پیش‌نویس سفارش پیش از پرداخت لغو شد.' : ESCROW_AT_SUBMIT;
+  const live = isCustomer && ['EXPERT_ASSIGNED', 'ON_THE_WAY'].includes(order.state) ? coords : null;
 
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 pb-16 pt-6">
@@ -655,7 +691,10 @@ function OrderTrackingView({ id }: { id: string }) {
         </p>
       ) : null}
 
-      <LiveTechnicianBadge coords={coords} />
+      {live && <section className="card space-y-2">
+        <LiveTechnicianBadge coords={live} />
+        <LocationMap label="نقشه موقعیت زنده کارشناس" center={live} point={live} site={order.propertySummary ?? undefined} />
+      </section>}
 
       <OrderPropertyCard summary={order.propertySummary} />
 
@@ -697,6 +736,7 @@ function OrderTrackingView({ id }: { id: string }) {
       {isCustomer && CANCELLABLE_STATES.has(order.state) ? (
         <CancelCard order={order} onDone={refetch} />
       ) : null}
+      {isCustomer && ['IN_PROGRESS', 'HANDOVER_OTP_PENDING'].includes(order.state) && <DisputeCard orderId={id} onDone={refetch} />}
 
       <details className="card">
         <summary className="cursor-pointer text-sm font-bold text-slate-600">

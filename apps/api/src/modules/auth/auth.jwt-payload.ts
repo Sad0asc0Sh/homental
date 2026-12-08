@@ -4,6 +4,7 @@ export interface AccessJwtPayload {
   sub: string;
   phone: string;
   role: UserRole;
+  sid: string;
 }
 
 export interface RefreshJwtPayload {

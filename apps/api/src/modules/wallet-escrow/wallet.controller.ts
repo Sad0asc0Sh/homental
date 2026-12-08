@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '@common/types/authenticated-user';
 import { AppConfigService } from '@config/app-config.service';
 import { toPersonalPosting, WalletEscrowService } from './wallet-escrow.service';
 import { ListWalletTransactionsDto, TopUpDto } from './dto/wallet.dto';
+import { personalWalletOwner } from './personal-wallet-owner';
 
 @UseGuards(JwtAuthGuard)
 @Controller('wallet')
@@ -20,20 +21,8 @@ export class WalletController {
     @CurrentUser() actor: AuthenticatedUser,
     @Query() query: ListWalletTransactionsDto,
   ) {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
-    switch (actor.role) {
-      case UserRole.CUSTOMER:
-      case UserRole.TECHNICIAN:
-      case UserRole.SELLER:
-        return this.walletEscrowService.getMyWallet(actor.id, actor.role, page, limit);
-      case UserRole.BRANCH_ADMIN:
-        if (actor.branchId) return this.walletEscrowService.getMyWallet(actor.branchId, 'BRANCH', page, limit);
-        throw new ForbiddenException('کیف پول شعبه برای این حساب در دسترس نیست.');
-      case UserRole.SUPER_ADMIN:
-      default:
-        throw new ForbiddenException('کیف پول شخصی برای این حساب در دسترس نیست.');
-    }
+    const owner = personalWalletOwner(actor);
+    return this.walletEscrowService.getMyWallet(owner.ownerId, owner.ownerType, query.page, query.limit);
   }
 
   @Post('topup')
@@ -42,7 +31,7 @@ export class WalletController {
     // SUPER_ADMIN may adjust any wallet via ownerType/ownerId.
     const role = actor.role;
     if (role !== UserRole.SUPER_ADMIN && role !== UserRole.CUSTOMER && role !== UserRole.TECHNICIAN) throw new ForbiddenException();
-    if (this.config.isProduction) {
+    if (!this.config.allowLocalProviders) {
       throw new ServiceUnavailableException('درگاه شارژ کیف پول در دسترس نیست.');
     }
     const ownerType = role === UserRole.SUPER_ADMIN ? dto.ownerType ?? WalletOwnerType.CUSTOMER : role;

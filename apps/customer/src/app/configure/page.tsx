@@ -7,6 +7,8 @@ import { AdvisoryBanner } from '@/components/advisor/AdvisoryBanner';
 import { StickyLiveBar } from '@/components/advisor/StickyLiveBar';
 import { DynamicServiceConfigurator } from '@/components/configurator/DynamicServiceConfigurator';
 import { enabledServiceKeys, useAdvisorStore } from '@/store/advisor.store';
+import { useActiveCities } from '@/lib/active-cities';
+import { useSavedLocations } from '@/lib/use-saved-locations';
 import { locationIcon } from '@homental/shared';
 import { toPersianDigits } from '@homental/shared';
 import type { LocationType } from '@homental/shared';
@@ -62,6 +64,9 @@ export default function ConfigurePage() {
   const isEvaluating = useAdvisorStore((s) => s.isEvaluating);
   const evaluateError = useAdvisorStore((s) => s.evaluateError);
   const loadCatalog = useAdvisorStore((s) => s.loadCatalog);
+  const citySlug = useAdvisorStore((s) => s.citySlug);
+  const { cities } = useActiveCities();
+  const { selectLocation, selectedProperty } = useSavedLocations();
 
   useEffect(() => {
     const draft = useAdvisorStore.getState();
@@ -96,6 +101,14 @@ export default function ConfigurePage() {
               </option>
             ))}
           </select>
+          {cities && cities.length > 0 && <label className="flex flex-wrap items-center gap-2 text-small font-bold">شهر خدمت
+            <select className="form-field" value={citySlug ?? cities[0]?.slug ?? ''} onChange={(event) => {
+              if (selectedProperty) selectLocation('');
+              useAdvisorStore.getState().setPricingLocation(event.target.value);
+            }}>
+              {cities.map((city) => <option key={city.id} value={city.slug}>{city.nameFa}</option>)}
+            </select>
+          </label>}
           {submitted && <button type="button" className="btn-ghost" onClick={() => {
             useAdvisorStore.getState().reset();
             void loadCatalog(null, false);

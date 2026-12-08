@@ -123,6 +123,8 @@ function buildService(orderFixture?: OrderRow) {
     walletEscrowService as unknown as import('@modules/wallet-escrow/wallet-escrow.service').WalletEscrowService,
     notificationsService as unknown as import('@modules/notifications/notifications.service').NotificationsService,
     new EventEmitter2(),
+    {} as import('../warranty/warranty.service').WarrantyService,
+    { removeUserFromOrder: jest.fn() } as unknown as import('@infra/realtime/realtime.service').RealtimeService,
   );
   return { service, prisma, pricingService, walletEscrowService, notificationsService, setCurrentOrder: (o: OrderRow | null) => { currentOrder = o; } };
 }
@@ -290,7 +292,7 @@ describe('OrdersService — order transitions', () => {
     expect(result).toMatchObject({ state: 'EXPERT_ASSIGNED', technicianId: 't1' });
     expect(prisma.serviceOrder.updateMany).toHaveBeenCalledWith({
       where: { id: 'o1', state: 'BRANCH_QUEUE' },
-      data: { technicianId: 't1', state: 'EXPERT_ASSIGNED' },
+      data: { technicianId: 't1', state: 'EXPERT_ASSIGNED', assignedAt: expect.any(Date) },
     });
     expect(notificationsService.send).toHaveBeenCalledTimes(2);
   });
@@ -382,7 +384,7 @@ describe('OrdersService — cancellation with escrow refund rules', () => {
       expect.anything(),
     );
     expect(prisma.serviceOrder.updateMany).toHaveBeenCalledWith({
-      where: { id: 'o1', state: 'QUOTE_APPROVED' },
+      where: expect.objectContaining({ id: 'o1', state: 'QUOTE_APPROVED', customerId: customer.id, technicianId: null }),
       data: expect.objectContaining({
         state: 'CANCELLED',
         cancelReason: 'تغییر برنامه',

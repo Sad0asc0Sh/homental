@@ -20,9 +20,9 @@ import { PropertiesService } from './properties.service';
     {
       provide: MEDIA_STORAGE_PROVIDER,
       inject: [AppConfigService],
-      useFactory: (config: AppConfigService): MediaStorageProvider => config.isProduction
-        ? new UnavailableMediaStorageProvider()
-        : new LocalDevMediaStorageProvider(),
+      useFactory: (config: AppConfigService): MediaStorageProvider => config.allowLocalProviders
+        ? new LocalDevMediaStorageProvider()
+        : new UnavailableMediaStorageProvider(),
     },
   ],
   exports: [PropertiesService, MEDIA_STORAGE_PROVIDER],

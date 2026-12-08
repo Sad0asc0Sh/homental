@@ -2,9 +2,12 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { OrderState } from '@prisma/client';
 import { AppConfigService } from '@config/app-config.service';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { RedisService } from '@infra/redis/redis.service';
 import { DispatchService } from './dispatch.service';
 
 const SWEEPER_INTERVAL_MS = 15_000;
+const SWEEPER_LOCK_KEY = 'dispatch:sweeper:lock';
+const SWEEPER_LOCK_TTL_MS = 12_000;
 
 /**
  * Marks PENDING offers past their TTL as EXPIRED, then re-waves (or
@@ -21,6 +24,7 @@ export class DispatchSweeperService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly dispatchService: DispatchService,
     private readonly config: AppConfigService,
+    private readonly redis: RedisService,
   ) {}
 
   onModuleInit(): void {
@@ -43,6 +47,18 @@ export class DispatchSweeperService implements OnModuleInit, OnModuleDestroy {
   }
 
   async expireStaleOffers(): Promise<{ expired: number; reWavedOrders: number }> {
+    const lock = await this.redis.acquireLock(SWEEPER_LOCK_KEY, SWEEPER_LOCK_TTL_MS);
+    if (!lock.token) return { expired: 0, reWavedOrders: 0 };
+    try {
+      const result = await this.sweepOffers();
+      await this.dispatchService.requeueTimedOutAssignments();
+      return result;
+    } finally {
+      await this.redis.releaseLock(lock.key, lock.token);
+    }
+  }
+
+  private async sweepOffers(): Promise<{ expired: number; reWavedOrders: number }> {
     const now = new Date();
     const expired = await this.prisma.dispatchOffer.updateMany({
       where: { status: 'PENDING', expiresAt: { lte: now } },

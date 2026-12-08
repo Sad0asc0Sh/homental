@@ -2,11 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { ChevronDown, MapPin, Search, X } from 'lucide-react';
+import { NotificationCenter } from '@homental/ui/notifications';
 import { AccountButton } from '@/components/layout/AccountButton';
 import { useSavedLocations } from '@/lib/use-saved-locations';
+import { useAuthStore } from '@/store/auth.store';
 
 export function HomeSearchBar({ query, setQuery }: { query: string; setQuery: (value: string) => void }) {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const { properties, selectedProperty, selectLocation, failed } = useSavedLocations();
 
   return (
@@ -24,18 +28,19 @@ export function HomeSearchBar({ query, setQuery }: { query: string; setQuery: (v
       </div>
       <div className="location-select relative flex min-h-[var(--target)] max-w-[32%] shrink-0 items-center gap-1 rounded-full bg-primary-50 px-2 text-xs font-bold text-primary-800 sm:px-4">
         <MapPin aria-hidden size={15} className="shrink-0" />
-        <span className="truncate">{selectedProperty?.title ?? 'مشهد'}</span>
+        <span className="truncate">{selectedProperty?.title ?? 'انتخاب مکان'}</span>
         <ChevronDown aria-hidden size={12} className="shrink-0" />
         <select value={selectedProperty?.id ?? ''} aria-label="انتخاب مکان" onChange={(e) => {
           if (e.target.value === 'manage') router.push('/properties');
           else selectLocation(e.target.value);
         }} className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0">
-          <option value="">مشهد</option>
+          <option value="">مکان جدید</option>
           {properties.map((p) => <option key={p.id} value={p.id}>{p.title} — {p.address}</option>)}
           {failed && <option disabled>دریافت مکان‌ها ناموفق بود</option>}
           <option value="manage">مدیریت مکان‌های ذخیره‌شده</option>
         </select>
       </div>
+      {user && accessToken && <NotificationCenter key={user.id} accessToken={accessToken} />}
       <AccountButton />
     </div>
   );

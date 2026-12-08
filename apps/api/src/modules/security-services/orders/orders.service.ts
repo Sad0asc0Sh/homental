@@ -2,15 +2,17 @@ import {
   BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OrderState, Prisma } from '@prisma/client';
+import type { OrderState, Prisma, ServiceOrder } from '@prisma/client';
 import type { AuthenticatedUser } from '@common/types/authenticated-user';
 import { NotificationsService } from '@modules/notifications/notifications.service';
 import { WalletEscrowService } from '@modules/wallet-escrow/wallet-escrow.service';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { RealtimeService } from '@infra/realtime/realtime.service';
 import { MANAGED_PRICING_VERSION, validateSliderBps } from '../pricing/managed-pricing';
 import { PricingService } from '../pricing/pricing.service';
-import type { AssignTechnicianDto, CancelOrderDto, CreateOrderDto, InspectionScopeDto, ListOrdersDto, SubmitOrderDto, UpdateOrderPropertyDto } from './dto/orders.dto';
-import { activeManagedRevision, cancelManagedOrder, createManagedRevision, fundManagedOrder, jsonSnapshot } from './managed-order-economics';
+import { WarrantyService } from '../warranty/warranty.service';
+import type { AssignTechnicianDto, CancelOrderDto, CreateOrderDto, InspectionScopeDto, ListOrdersDto, OpenDisputeDto, ResolveDisputeDto, SubmitOrderDto, UpdateOrderPropertyDto } from './dto/orders.dto';
+import { activeManagedRevision, cancellationVisitFee, cancelManagedOrder, createManagedRevision, fundManagedOrder, jsonSnapshot } from './managed-order-economics';
 import {
   ORDER_PROJECTION_INCLUDE, SELLER_FULFILLMENT_INCLUDE, toAdminFinanceView, toBranchOrderView,
   toCustomerOrderView, toSellerOrderView, toTechnicianOrderView,
@@ -27,6 +29,8 @@ export class OrdersService {
     private readonly walletEscrowService: WalletEscrowService,
     private readonly notificationsService: NotificationsService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly warranty: WarrantyService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async create(actor: AuthenticatedUser, dto: CreateOrderDto) {
@@ -131,8 +135,9 @@ export class OrdersService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     if (actor.role === 'SELLER') return this.listSellerFulfillments(actor, page, limit);
-    const where = this.orderScope(actor);
-    if (!where) return { items: [], total: 0, page, limit };
+    const scope = this.orderScope(actor);
+    if (!scope) return { items: [], total: 0, page, limit };
+    const where = query.state ? { ...scope, state: query.state } : scope;
     const [orders, total] = await Promise.all([
       this.prisma.serviceOrder.findMany({
         where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit,
@@ -163,6 +168,12 @@ export class OrdersService {
       },
     });
     if (!order) throw new NotFoundException('سفارش یافت نشد.');
+    if (actor.role === 'CUSTOMER' && order.pricingVersion === MANAGED_PRICING_VERSION && order.customerId === actor.id && order.technicianId &&
+        ['ON_THE_WAY', 'INSPECTING'].includes(order.state) && order.escrowPosition?.status === 'OPEN') {
+      const fee = await cancellationVisitFee(this.prisma);
+      const held = order.escrowPosition.heldAmount;
+      return { ...toCustomerOrderView(order), cancellationVisitFee: fee < held ? fee : held };
+    }
     return this.projectOrder(actor, order);
   }
 
@@ -270,11 +281,17 @@ export class OrdersService {
     this.assertDispatcher(actor);
     const order = await this.requireVisibleOrder(actor, orderId);
     await this.prisma.$transaction(async (db) => {
-      await this.transition(db, order.id, order.state, 'BRANCH_QUEUE', actor, 'انتقال به صف شعبه', { technicianId: null });
+      await this.transition(db, order.id, order.state, 'BRANCH_QUEUE', actor, 'انتقال به صف شعبه',
+        { technicianId: null, assignedAt: null }, { ...this.orderScope(actor), technicianId: order.technicianId, assignedAt: order.assignedAt });
       await db.dispatchOffer.updateMany({
         where: { orderId, status: 'PENDING' }, data: { status: 'CANCELLED', respondedAt: new Date() },
       });
     });
+    if (order.technicianId) {
+      this.realtime.removeUserFromOrder(order.technicianId, orderId);
+      await this.notify({ userId: order.customerId, type: 'ORDER_STATUS_CHANGED', titleFa: 'سفارش در صف شعبه',
+        bodyFa: `سفارش ${order.orderNumber} برای تخصیص دوباره به صف شعبه بازگشت.`, data: { orderId, state: 'BRANCH_QUEUE' } });
+    }
     return { orderId, state: 'BRANCH_QUEUE' };
   }
 
@@ -289,7 +306,8 @@ export class OrdersService {
       throw new BadRequestException('تکنسین انتخابی برای این شعبه قابل اعزام نیست.');
     }
     await this.prisma.$transaction((db) =>
-      this.transition(db, order.id, order.state, 'EXPERT_ASSIGNED', actor, 'تخصیص تکنسین', { technicianId: dto.technicianUserId }),
+      this.transition(db, order.id, order.state, 'EXPERT_ASSIGNED', actor, 'تخصیص تکنسین',
+        { technicianId: dto.technicianUserId, assignedAt: new Date() }, this.orderScope(actor) ?? {}),
     );
     await Promise.all([
       this.notify({
@@ -371,23 +389,86 @@ export class OrdersService {
     }
     const order = await this.requireVisibleOrder(actor, orderId);
     if (order.state === 'CANCELLED') return { orderId, state: 'CANCELLED' };
+    if (order.state === 'DISPUTED') throw new ConflictException('لغو سفارش مورد اختلاف از مسیر رسیدگی انجام می‌شود.');
     await this.prisma.$transaction(async (db) => {
       await this.transition(db, orderId, order.state, 'CANCELLED', actor, dto.reason ?? 'لغو سفارش', {
         cancelReason: dto.reason, cancelledAt: new Date(), cancelledByUserId: actor.id,
-      });
+      }, { ...this.orderScope(actor), technicianId: order.technicianId, assignedAt: order.assignedAt });
       if (order.pricingVersion === MANAGED_PRICING_VERSION) {
-        await cancelManagedOrder(db, this.walletEscrowService, order, dto.reason);
+        const paysVisitFee = actor.role === 'CUSTOMER' && order.technicianId && ['ON_THE_WAY', 'INSPECTING'].includes(order.state);
+        const compensation = paysVisitFee ? { amount: await cancellationVisitFee(db), capAtEscrow: true } : undefined;
+        await cancelManagedOrder(db, this.walletEscrowService, order, dto.reason, compensation);
       } else if (order.state === 'QUOTE_APPROVED' && order.finalQuoteAmount !== null) {
-        await this.walletEscrowService.refundEscrow({
-          customerUserId: order.customerId, orderId, amount: order.finalQuoteAmount,
-          idempotencyKey: `escrow:refund:${order.id}`, reason: dto.reason,
-        }, db);
+        await this.refundLegacyOrder(db, order, dto.reason);
       }
       await db.dispatchOffer.updateMany({
         where: { orderId, status: 'PENDING' }, data: { status: 'CANCELLED', respondedAt: new Date() },
       });
     });
     return { orderId, state: 'CANCELLED' };
+  }
+
+  async openDispute(actor: AuthenticatedUser, orderId: string, dto: OpenDisputeDto) {
+    const order = await this.requireVisibleOrder(actor, orderId);
+    const reason = dto.reasonFa.trim();
+    if (!reason || reason.length > 1000) throw new BadRequestException('دلیل ثبت اختلاف الزامی است.');
+    if (order.state === 'DISPUTED') return { orderId, state: 'DISPUTED' };
+    await this.prisma.$transaction((db) =>
+      this.transition(db, orderId, order.state, 'DISPUTED', actor, reason, {}, this.orderScope(actor) ?? {}));
+    const branch = order.branchId ? await this.prisma.branch.findUnique({ where: { id: order.branchId }, select: { adminId: true } }) : null;
+    if (branch?.adminId) await this.notify({
+      userId: branch.adminId, type: 'ORDER_STATUS_CHANGED', titleFa: 'اختلاف سفارش ثبت شد',
+      bodyFa: `سفارش ${order.orderNumber} نیاز به رسیدگی دارد.`, data: { orderId, state: 'DISPUTED' },
+    });
+    return { orderId, state: 'DISPUTED' };
+  }
+
+  async resolveDispute(actor: AuthenticatedUser, orderId: string, dto: ResolveDisputeDto) {
+    this.assertDispatcher(actor);
+    const reason = dto.resolutionNoteFa?.trim();
+    if (!reason || reason.length > 1000) throw new BadRequestException('توضیح رسیدگی به اختلاف الزامی است.');
+    if (dto.outcome === 'COMPLETED_WARRANTY_ACTIVE') {
+      if (!dto.handoverOtp || dto.technicianPayout !== undefined) {
+        throw new BadRequestException('برای تکمیل سفارش کد تحویل را وارد کنید.');
+      }
+      return this.warranty.completeDisputedHandover(actor, orderId, dto.handoverOtp, reason);
+    }
+    if (dto.outcome !== 'CANCELLED') throw new BadRequestException('نتیجه رسیدگی معتبر نیست.');
+    const order = await this.requireVisibleOrder(actor, orderId);
+    if (order.state !== 'DISPUTED') throw new ConflictException('سفارش در وضعیت رسیدگی به اختلاف نیست.');
+    const payout = BigInt(dto.technicianPayout ?? '0');
+    if (payout < 0n || payout > 9_223_372_036_854_775_807n) throw new BadRequestException('مبلغ پرداخت معتبر نیست.');
+    const settlement = await this.prisma.$transaction(async (db) => {
+      const [locked] = await db.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "ServiceOrder" WHERE "id" = ${orderId}::uuid AND "state" = 'DISPUTED' FOR UPDATE
+      `;
+      if (!locked) throw new ConflictException('سفارش در وضعیت رسیدگی به اختلاف نیست.');
+      const amounts = order.pricingVersion === MANAGED_PRICING_VERSION
+        ? await cancelManagedOrder(db, this.walletEscrowService, order, reason, { amount: payout })
+        : await this.refundLegacyOrder(db, order, reason, payout);
+      await this.transition(db, orderId, 'DISPUTED', 'CANCELLED', actor, reason, {
+        cancelReason: reason, cancelledAt: new Date(), cancelledByUserId: actor.id, handoverOtpHash: null, handoverOtpExpiresAt: null,
+      }, this.orderScope(actor) ?? {}, {
+        resolutionNoteFa: reason, technicianPayout: amounts.technicianPayout.toString(), refunded: amounts.refunded.toString(),
+      });
+      return amounts;
+    });
+    await this.notify({ userId: order.customerId, type: 'ORDER_STATUS_CHANGED', titleFa: 'رسیدگی به اختلاف پایان یافت',
+      bodyFa: `سفارش ${order.orderNumber} لغو شد.`, data: { orderId, state: 'CANCELLED' } });
+    return { orderId, state: 'CANCELLED' as const, ...settlement };
+  }
+
+  private async refundLegacyOrder(db: Prisma.TransactionClient, order: ServiceOrder, reason?: string, technicianPayout = 0n) {
+    const heldAmount = order.finalQuoteAmount ?? 0n;
+    if (technicianPayout > 0n) {
+      if (!order.technicianId) throw new ConflictException('تکنسینی برای دریافت وجه ثبت نشده است.');
+      await this.walletEscrowService.splitEscrowRefund({ orderId: order.id, customerUserId: order.customerId,
+        technicianUserId: order.technicianId, heldAmount, technicianPayout, reason }, db);
+    } else if (heldAmount > 0n) {
+      await this.walletEscrowService.refundEscrow({ customerUserId: order.customerId, orderId: order.id, amount: heldAmount,
+        idempotencyKey: `escrow:refund:${order.id}`, reason }, db);
+    }
+    return { refunded: heldAmount - technicianPayout, technicianPayout };
   }
 
   private async technicianTransition(actor: AuthenticatedUser, orderId: string, toState: OrderState, reason: string) {
@@ -408,6 +489,7 @@ export class OrdersService {
     reason: string,
     data: Prisma.ServiceOrderUncheckedUpdateManyInput = {},
     guard: Prisma.ServiceOrderWhereInput = {},
+    metadata?: Prisma.InputJsonValue,
   ) {
     assertValidTransition(fromState, toState);
     const updated = await db.serviceOrder.updateMany({
@@ -416,7 +498,7 @@ export class OrdersService {
     });
     if (updated.count !== 1) throw new ConflictException('وضعیت سفارش تغییر کرده است. دوباره تلاش کنید.');
     await db.orderStateTransition.create({
-      data: { orderId, fromState, toState, actorUserId: actor.id, actorRole: actor.role, reason },
+      data: { orderId, fromState, toState, actorUserId: actor.id, actorRole: actor.role, reason, ...(metadata ? { metadata } : {}) },
     });
   }
 

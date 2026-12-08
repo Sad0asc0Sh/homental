@@ -271,6 +271,54 @@ export class WalletEscrowService {
     });
   }
 
+  /** Close the whole hold, refund the customer, and post only the agreed technician compensation. */
+  async splitEscrowRefund(params: {
+    orderId: string;
+    customerUserId: string;
+    technicianUserId: string;
+    heldAmount: bigint;
+    technicianPayout: bigint;
+    reason?: string;
+  }, db: Db): Promise<string> {
+    const { orderId, heldAmount, technicianPayout } = params;
+    if (technicianPayout <= 0n || technicianPayout > heldAmount) {
+      throw new BadRequestException('مبلغ پرداخت به تکنسین باید در محدوده امانت سفارش باشد.');
+    }
+    const [payer, technician] = await Promise.all([
+      this.requireWalletByOwner(db, 'CUSTOMER', params.customerUserId),
+      this.requireWalletByOwner(db, 'TECHNICIAN', params.technicianUserId),
+    ]);
+    const walletIds = [payer.id, technician.id].map((id) => Prisma.sql`${id}::uuid`);
+    await db.$queryRaw`SELECT "id" FROM "Wallet" WHERE "id" IN (${Prisma.join(walletIds)}) ORDER BY "id" FOR UPDATE`;
+
+    const refund = heldAmount - technicianPayout;
+    const refundKey = `escrow:refund:${orderId}`;
+    const releaseKey = `escrow:cancel-payout:${orderId}:release`;
+    const payoutKey = `escrow:cancel-payout:${orderId}:technician`;
+    const prior = await db.walletTransaction.findMany({ where: { idempotencyKey: { in: [refundKey, releaseKey, payoutKey] } } });
+    if (prior.length > 0) {
+      const matches = (key: string, amount: bigint, walletId: string) => prior.some((posting) =>
+        posting.idempotencyKey === key && posting.amount === amount && posting.walletId === walletId);
+      if (matches(releaseKey, -technicianPayout, payer.id) && matches(payoutKey, technicianPayout, technician.id) &&
+          (refund === 0n || matches(refundKey, refund, payer.id))) return payer.id;
+      throw new ConflictException('تسویه امانت قبلاً با مبالغ دیگری ثبت شده است.');
+    }
+
+    const [updated] = await db.wallet.updateManyAndReturn({
+      where: { id: payer.id, heldInEscrow: { gte: heldAmount } },
+      data: { heldInEscrow: { decrement: heldAmount }, balance: { increment: refund } },
+      select: { balance: true },
+    });
+    if (!updated) throw new ConflictException('موجودی امانت برای تسویه کافی نیست.');
+    const posting = { walletId: payer.id, orderId, balanceAfter: updated.balance, description: params.reason };
+    if (refund > 0n) {
+      await db.walletTransaction.create({ data: { ...posting, type: 'REFUND', amount: refund, idempotencyKey: refundKey } });
+    }
+    await db.walletTransaction.create({ data: { ...posting, type: 'ESCROW_RELEASE', amount: -technicianPayout, idempotencyKey: releaseKey } });
+    await this.credit(db, { orderId }, technician.id, 'TECHNICIAN_PAYOUT', technicianPayout, 'balance', payoutKey);
+    return payer.id;
+  }
+
   /**
    * Releases the held escrow and splits it zero-drift:
    *   technicianPayout = total − platformCommission − warrantyReserve.

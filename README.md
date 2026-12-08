@@ -68,30 +68,65 @@ pillars (Path 2) → configure services (schema-driven) → watch the live readi
 price range → review the Smart Brief → login with phone OTP (dev code echoed in dev mode)
 → register an address → **ثبت پرونده امنیتی و اعزام کارشناس**.
 
-With `OTP_DEV_ECHO=true` (dev only), login codes and handover OTPs are echoed in API
-responses — Zod fails fast if enabled in production.
+`OTP_DEV_ECHO=true` exposes login and handover codes in development and in staging with
+`ALLOW_STAGING_PROVIDERS=true`. The sign-in dialog prefills an echoed code, and the technician portal offers code autofill for handover.
 
 ## Production configuration
 
 Use `docker-compose.prod.yml` with a private environment file based on
 `.env.production.example`. Set distinct signing keys, the PostgreSQL user,
-password and database name, and a matching `DATABASE_URL` with an encoded
-password. Supply the public HTTPS origins and frontend build URLs. The data
+password and database name, a matching `DATABASE_URL` with an encoded
+password, and `REDIS_PASSWORD`. A hex Redis password works with the default connection URL.
+Supply the public HTTPS origins and frontend build URLs. The data
 network has no host ports. The three app ports bind to loopback for a TLS
-reverse proxy. The Compose migration service validates API configuration
-and applies committed migrations before the API starts.
+reverse proxy. Set `TRUST_PROXY` to the IP addresses or CIDRs that can forward client IPs.
+When load balancing Socket.IO, forward WebSocket upgrades and keep polling requests for one connection on the same replica.
+The Compose migration service validates API configuration, applies committed migrations and runs `npm run prisma:bootstrap` before the API starts.
 
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
 ```
 
 Production returns HTTP 503 for SMS-dependent login and handover, property
-uploads, and wallet top-ups until those providers are integrated. The pilot
-seed is for development and disposable test databases. See the
+uploads, and wallet top-ups until those providers are integrated. `APP_ENV` defaults to
+`NODE_ENV`, with `test` using development behavior. Swagger defaults off in production.
+Set `BOOTSTRAP_SUPER_ADMIN_PHONE` to an Iranian mobile number in E.164 format to create
+the first super administrator. Bootstrap fills missing entries and preserves existing configuration and catalog values.
+See the
 [Phase 13A audit](docs/audits/PHASE_13A_AUDIT.md) for release blockers.
 The [Phase 13B.1R security audit](docs/audits/PHASE_13B1R_SECURITY_CLOSURE.md)
 documents the API request limits. The [Phase 13B.2 audit](docs/audits/PHASE_13B2_DESIGN_SYSTEM.md)
 records the latest runtime inventory and production release blockers.
+
+## Server-hosted staging pilot
+
+Create a private `.env.staging` from `.env.production.example` with separate signing keys,
+databases, and public HTTPS URLs. Restrict access to the pilot network before enabling
+OTP echo. Set the following values for first-time provisioning.
+
+```dotenv
+APP_ENV=staging
+ALLOW_STAGING_PROVIDERS=true
+ALLOW_STAGING_SEED=true
+OTP_DEV_ECHO=true
+```
+
+```bash
+docker compose -p homental-staging --env-file .env.staging -f docker-compose.prod.yml up -d --build --wait
+```
+
+The migration service loads the Mashhad pilot data and the five pilot roles listed below.
+Set `ALLOW_STAGING_SEED=false` after provisioning to retain edits made during pilot testing.
+Staging uses a simulated wallet top-up and a property-media stub that exercises presign
+and completion with fixture URLs and metadata.
+
+Customer maps default to OpenStreetMap tiles and ship with attribution. Set
+`NEXT_PUBLIC_MAP_TILE_URL` before building to use a different OSM-compatible tile endpoint.
+[OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+
+Finance staff can approve and reject withdrawal requests, then enter the bank reference
+after a manual transfer. Warranty reserve disbursements credit the customer's wallet.
+Freight disbursements credit the seller's wallet after the shipment and its escrow settle.
 
 ## Demo Walkthrough — Five-Role Mashhad Pilot Across Both Apps
 

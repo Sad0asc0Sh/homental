@@ -45,7 +45,7 @@ export class CreateServiceDefinitionDto {
   displayOrder?: number;
 
   @IsArray()
-  @IsIn(Object.values(LocationType))
+  @IsIn(Object.values(LocationType), { each: true })
   supportedLocationTypes!: LocationType[];
 
   @IsOptional()
@@ -106,7 +106,7 @@ export class UpdateServiceDefinitionDto {
 
   @IsOptional()
   @IsArray()
-  @IsIn(Object.values(LocationType))
+  @IsIn(Object.values(LocationType), { each: true })
   supportedLocationTypes?: LocationType[];
 
   @IsOptional()

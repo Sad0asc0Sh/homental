@@ -265,7 +265,7 @@ function TechnicianSupplyPortal() {
                     ))}
                   </ul>
                   {shipment.status === 'DISPATCHED' ? (
-                    <button type="button" disabled={busy} onClick={() => void runOrderAction(() => api.confirmSupplyDelivery(shipment.id), 'تحویل ثبت شد.')} className="btn-primary text-sm">تأیید تحویل</button>
+                    <button type="button" disabled={busy} onClick={() => void runOrderAction(() => api.confirmSupplyDelivery(shipment.id), 'دریافت محموله ثبت شد.')} className="btn-primary text-sm">تأیید دریافت محموله</button>
                   ) : null}
                 </section>
               ))}

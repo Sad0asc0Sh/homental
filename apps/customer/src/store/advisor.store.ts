@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { api } from '@homental/api-client';
+import { getActiveCities } from '@/lib/active-cities';
+import type { MapPoint } from '@/components/location/LocationMap';
 import type {
   Advisory,
   CatalogResponse,
@@ -25,6 +27,8 @@ export interface ServiceSelection {
 
 interface AdvisorState {
   locationType: LocationType | null;
+  citySlug: string | null;
+  coordinates: MapPoint | null;
   catalog: CatalogResponse | null;
   isLoadingCatalog: boolean;
   selected: Partial<Record<ServiceKey, ServiceSelection>>;
@@ -51,6 +55,7 @@ interface AdvisorState {
   applyAdvisory: (advisory: Advisory) => void;
   dismissAdvisory: (code: string) => void;
   setSelectedOrderId: (orderId: string) => void;
+  setPricingLocation: (citySlug: string | null, coordinates?: MapPoint) => void;
   evaluate: () => Promise<void>;
   reset: () => void;
 }
@@ -94,6 +99,8 @@ export const useAdvisorStore = create<AdvisorState>()(
 
   return {
     locationType: null,
+    citySlug: null,
+    coordinates: null,
     catalog: null,
     isLoadingCatalog: false,
     selected: {},
@@ -238,6 +245,13 @@ export const useAdvisorStore = create<AdvisorState>()(
       set({ selectedOrderId: orderId });
     },
 
+    setPricingLocation: (citySlug, coordinates) => {
+      const state = get();
+      if (citySlug === state.citySlug && coordinates?.lat === state.coordinates?.lat && coordinates?.lng === state.coordinates?.lng) return;
+      set({ citySlug, coordinates: coordinates ?? null });
+      scheduleEvaluate();
+    },
+
     evaluate: async () => {
       if (evaluateTimer) clearTimeout(evaluateTimer);
       evaluateTimer = undefined;
@@ -246,12 +260,15 @@ export const useAdvisorStore = create<AdvisorState>()(
       const seq = ++evaluateSeq;
       set({ isEvaluating: true, evaluateError: null });
       try {
+        const citySlug = state.citySlug ?? (await getActiveCities().catch(() => []))[0]?.slug;
+        if (seq !== evaluateSeq) return;
         const result = await api.advisorEvaluate({
           locationType: state.locationType,
           buildingContext: state.buildingContext,
           servicesConfig: buildServicesConfig(),
           includePricing: true,
-          citySlug: 'mashhad',
+          citySlug,
+          ...(state.coordinates ?? {}),
           urgency: state.urgency,
           sliderBps: state.sliderBps,
         });
@@ -279,6 +296,8 @@ export const useAdvisorStore = create<AdvisorState>()(
       evaluateSeq++;
       set({
         locationType: null,
+        citySlug: null,
+        coordinates: null,
         catalog: null,
         isLoadingCatalog: false,
         selected: {},
@@ -303,6 +322,7 @@ export const useAdvisorStore = create<AdvisorState>()(
       name: 'homental-advisor',
       partialize: (state) => ({
         locationType: state.locationType,
+        citySlug: state.citySlug,
         selected: state.selected,
         buildingContext: state.buildingContext,
         urgency: state.urgency,

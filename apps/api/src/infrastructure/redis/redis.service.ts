@@ -40,6 +40,16 @@ export const ORDER_LOCK_KEY_PREFIX = 'dispatch:order:lock';
 const RELEASE_LOCK_SCRIPT =
   'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
 
+const RATE_LIMIT_SCRIPT = `
+  local count = redis.call('INCR', KEYS[1])
+  local ttl = redis.call('PTTL', KEYS[1])
+  if ttl < 0 then
+    redis.call('PEXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+  end
+  return {count, ttl}
+`;
+
 /** BigInt-safe JSON replacer — BigInt (Toman amounts) becomes a string (Invariant 13). */
 export function bigIntSafeReplacer(_key: string, value: unknown): unknown {
   return typeof value === 'bigint' ? value.toString() : value;
@@ -235,7 +245,10 @@ export class RedisService implements OnApplicationShutdown {
   }
 
   async acquireOrderLock(orderId: string, ttlMs: number): Promise<OrderLockAcquisition> {
-    const key = this.orderLockKey(orderId);
+    return this.acquireLock(this.orderLockKey(orderId), ttlMs);
+  }
+
+  async acquireLock(key: string, ttlMs: number): Promise<OrderLockAcquisition> {
     const token = randomUUID();
     const result = await this.command.set(key, token, 'PX', ttlMs, 'NX');
     if (result === 'OK') return { acquired: true, token, key };
@@ -243,23 +256,22 @@ export class RedisService implements OnApplicationShutdown {
   }
 
   async releaseOrderLock(orderId: string, token: string): Promise<boolean> {
-    const result = await this.command.eval(RELEASE_LOCK_SCRIPT, 1, this.orderLockKey(orderId), token);
+    return this.releaseLock(this.orderLockKey(orderId), token);
+  }
+
+  async releaseLock(key: string, token: string): Promise<boolean> {
+    const result = await this.command.eval(RELEASE_LOCK_SCRIPT, 1, key, token);
     return Number(result) === 1;
   }
 
-  // ── Rate limiting (INCR + PEXPIRE sliding window) ─────────────────────────
+  // ── Atomic fixed-window rate limiting ─────────────────────────────────────
 
   async rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
-    const count = await this.command.incr(key);
-    if (count === 1) {
-      await this.command.pexpire(key, windowMs);
-    }
-    const ttl = await this.command.pttl(key);
-    const retryAfterMs = ttl > 0 ? ttl : windowMs;
+    const [count, ttl] = await this.command.eval(RATE_LIMIT_SCRIPT, 1, key, windowMs) as [number, number];
     return {
       allowed: count <= limit,
       remaining: Math.max(0, limit - count),
-      retryAfterMs,
+      retryAfterMs: Math.max(1, ttl),
     };
   }
 
@@ -279,7 +291,7 @@ export class RedisService implements OnApplicationShutdown {
         this.logger.warn('Discarded a malformed Redis pub/sub message.');
         return;
       }
-      void Promise.resolve(handler(payload)).catch(() =>
+      void Promise.resolve().then(() => handler(payload)).catch(() =>
         this.logger.error('Redis pub/sub handler failed.'),
       );
     };
@@ -303,7 +315,7 @@ export class RedisService implements OnApplicationShutdown {
   ): Promise<void> {
     await this.waitForSubscriber();
     const wrapped = (channel: string, message: string): void => {
-      void Promise.resolve(handler(channel, message)).catch(() =>
+      void Promise.resolve().then(() => handler(channel, message)).catch(() =>
         this.logger.error('Redis pub/sub pattern handler failed.'),
       );
     };

@@ -16,9 +16,9 @@ function smsUnavailable(): never {
     {
       provide: SMS_PROVIDER,
       inject: [AppConfigService],
-      useFactory: (config: AppConfigService): SmsProvider => config.isProduction
-        ? { assertAvailable: smsUnavailable, async sendSms() { smsUnavailable(); } }
-        : new DevConsoleSmsProvider(),
+      useFactory: (config: AppConfigService): SmsProvider => config.allowLocalProviders
+        ? new DevConsoleSmsProvider()
+        : { assertAvailable: smsUnavailable, async sendSms() { smsUnavailable(); } },
     },
   ],
   exports: [NotificationsService, SMS_PROVIDER],

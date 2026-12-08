@@ -289,9 +289,11 @@ function createInMemoryPrisma() {
           (where.isActive === undefined || b.isActive === where.isActive),
         ) ?? null,
       ),
-      findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
-        branches.find((b) => b.id === where.id) ?? null,
-      ),
+      findUnique: jest.fn(async ({ where, include }: { where: { id: string }; include?: { city?: object } }) => {
+        const branch = branches.find((candidate) => candidate.id === where.id);
+        if (!branch) return null;
+        return include?.city ? { ...branch, city: cities.find((city) => city.id === branch.cityId) ?? null } : branch;
+      }),
     },
     customerProfile: {
       findUnique: jest.fn(async ({ where }: { where: { userId: string } }) =>
@@ -622,7 +624,6 @@ describe('PHASE 1 — full lifecycle e2e (Catalog → … → Review → Claim)'
   const realtime = { emitToUser: jest.fn(), emitToOrder: jest.fn() } as unknown as RealtimeService & { emitToUser: jest.Mock; emitToOrder: jest.Mock };
   const walletEscrow = new WalletEscrowService(prisma);
   const config = { isProduction: false, otpDevEcho: true } as unknown as AppConfigService;
-  const orders = new OrdersService(prisma, pricing, walletEscrow, notifications, new EventEmitter2());
   const dispatch = new DispatchService(prisma, redis as unknown as RedisService, realtime, notifications);
   const warranty = new WarrantyService(
     prisma,
@@ -633,6 +634,7 @@ describe('PHASE 1 — full lifecycle e2e (Catalog → … → Review → Claim)'
     redis as unknown as import('@infra/redis/redis.service').RedisService,
   );
   const reviews = new ReviewsService(prisma);
+  const orders = new OrdersService(prisma, pricing, walletEscrow, notifications, new EventEmitter2(), warranty, realtime);
 
   let orderId = '';
   let handoverOtp = '';

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, LogIn, RefreshCw } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { WalletBalance, WalletLedger } from '@homental/ui/wallet';
+import { WalletWithdrawals } from '@homental/ui/withdrawals';
 import { api, ApiError, type WalletMe } from '@homental/api-client';
 import { formatToman, generateUuid, toLatinDigits } from '@homental/shared';
 import { useAuthStore } from '@/store/auth.store';
@@ -103,6 +104,7 @@ function WalletAccount({ role }: { role: string }) {
       ) : null}
       {error ? <p role="alert" className="card text-sm font-bold text-red-700">{error}</p> : null}
       {data ? <WalletLedger data={data} loading={refreshing} onPage={(page) => void reload(page)} /> : null}
+      {data && <WalletWithdrawals onChanged={() => reload()} />}
     </main>
   );
 }

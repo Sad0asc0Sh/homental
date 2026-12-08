@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { serializeBigInts } from '@common/interceptors/bigint-serializer.interceptor';
 import type { WalletEscrowService } from '@modules/wallet-escrow/wallet-escrow.service';
 import { dispatchPriorityPolicy } from '@modules/admin-config/dispatch-priority-policy';
+import { DISPATCH_OPERATIONS_KEY, dispatchOperationsPolicy } from '@modules/admin-config/dispatch-operations-policy';
 import { computeServicePackage, MANAGED_PRICING_VERSION, toSliderView } from '../pricing/managed-pricing';
 import type { PricingService } from '../pricing/pricing.service';
 
@@ -225,24 +226,45 @@ async function releaseReservedStock(
   }
 }
 
-export async function cancelManagedOrder(db: Db, wallet: WalletEscrowService, order: ServiceOrder, reason?: string) {
+export async function cancellationVisitFee(db: Db): Promise<bigint> {
+  const config = await db.platformConfig.findUnique({ where: { key: DISPATCH_OPERATIONS_KEY } });
+  const policy = dispatchOperationsPolicy(config?.value);
+  return BigInt(policy.cancellationVisitFeeToman ?? policy.baseFeeToman);
+}
+
+export async function cancelManagedOrder(
+  db: Db, wallet: WalletEscrowService, order: ServiceOrder, reason?: string,
+  compensation?: { amount: bigint; capAtEscrow?: boolean },
+) {
   const revision = await activeManagedRevision(db, order);
   if (!revision) throw new InternalServerErrorException('نسخه قیمت سفارش یافت نشد.');
   const position = await db.escrowPosition.findUnique({ where: { orderId: order.id } });
+  let refunded = 0n;
+  let technicianPayout = 0n;
   if (revision.status === 'FUNDED') {
     if (!position || position.status !== 'OPEN' || position.activeRevision !== order.activeRevision) {
       throw new ConflictException('امانت این سفارش قابل بازگشت نیست.');
     }
+    technicianPayout = compensation?.amount ?? 0n;
+    if (compensation?.capAtEscrow && technicianPayout > position.heldAmount) technicianPayout = position.heldAmount;
+    if (technicianPayout > 0n && !order.technicianId) throw new ConflictException('تکنسینی برای دریافت وجه ثبت نشده است.');
+    refunded = position.heldAmount - technicianPayout;
     await releaseReservedStock(db, revision, false);
-    const posting = await wallet.refundEscrow({
-      customerUserId: order.customerId, orderId: order.id, amount: position.heldAmount,
-      idempotencyKey: `escrow:refund:${order.id}`, reason,
-    }, db);
-    if (posting.walletId !== position.payerWalletId) throw new InternalServerErrorException('مالک امانت معتبر نیست.');
-    await db.escrowPosition.update({ where: { id: position.id }, data: { status: 'REFUNDED' } });
+    const walletId = technicianPayout > 0n && order.technicianId
+      ? await wallet.splitEscrowRefund({ orderId: order.id, customerUserId: order.customerId, technicianUserId: order.technicianId,
+        heldAmount: position.heldAmount, technicianPayout, reason }, db)
+      : (await wallet.refundEscrow({ customerUserId: order.customerId, orderId: order.id, amount: position.heldAmount,
+        idempotencyKey: `escrow:refund:${order.id}`, reason }, db)).walletId;
+    if (walletId !== position.payerWalletId) throw new InternalServerErrorException('مالک امانت معتبر نیست.');
+    await db.escrowPosition.update({ where: { id: position.id }, data: {
+      status: technicianPayout > 0n ? 'SETTLED' : 'REFUNDED', settledAmount: technicianPayout,
+    } });
     await db.supplyFulfillment.updateMany({ where: { orderId: order.id }, data: { status: 'CANCELLED' } });
+  } else if (compensation && compensation.amount > 0n && !compensation.capAtEscrow) {
+    throw new ConflictException('امانت فعالی برای پرداخت وجود ندارد.');
   }
   await db.orderPriceRevision.update({ where: { id: revision.id }, data: { status: 'CANCELLED' } });
+  return { refunded, technicianPayout };
 }
 
 export async function settleManagedSupply(db: Db, wallet: WalletEscrowService, order: ServiceOrder, technicianUserId: string) {

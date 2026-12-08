@@ -101,7 +101,7 @@ sellerSuite('Phase 11C — seller portal on PostgreSQL', () => {
       providers: [
         SellerPortalService, B2BSupplyService, WalletEscrowService,
         { provide: PrismaService, useValue: db },
-        { provide: AppConfigService, useValue: { isProduction: false } },
+        { provide: AppConfigService, useValue: { allowLocalProviders: true } },
       ],
     }).overrideGuard(JwtAuthGuard).useValue({
       canActivate(ctx: ExecutionContext) {

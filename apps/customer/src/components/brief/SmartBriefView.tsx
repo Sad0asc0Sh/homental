@@ -19,6 +19,8 @@ import {
 import { useAdvisorStore } from '@/store/advisor.store';
 import { useAuthStore } from '@/store/auth.store';
 import { useSavedLocations } from '@/lib/use-saved-locations';
+import { useActiveCities } from '@/lib/active-cities';
+import { isMapPoint, LocationMap, MASHHAD_PRESETS, type MapPoint } from '@/components/location/LocationMap';
 
 function matchesDisplayedInvoice(displayed: ManagedInvoice, frozen: ManagedInvoice) {
   if (displayed.total !== frozen.total || displayed.buckets.length !== frozen.buckets.length) return false;
@@ -206,10 +208,21 @@ function OrderBridge() {
   const selectedOrderId = useAdvisorStore((s) => s.selectedOrderId);
   const setSelectedOrderId = useAdvisorStore((s) => s.setSelectedOrderId);
   const [authOpen, setAuthOpen] = useState(false);
-  const [defaultCityId, setDefaultCityId] = useState('');
+  const preferredCity = useAdvisorStore((s) => s.citySlug);
+  const pricedCoordinates = useAdvisorStore((s) => s.coordinates);
+  const { cities, citiesError } = useActiveCities();
+  const [selectedCityId, setSelectedCityId] = useState('');
+  const [pin, setPin] = useState<{ cityId: string; point: MapPoint } | null>(null);
   const { properties: savedProperties, selectedProperty, selectLocation, failed: savedLocationsFailed } = useSavedLocations();
   const selectedPropertyId = selectedProperty?.id;
-  const cityId = selectedProperty?.cityId ?? defaultCityId;
+  const city = selectedProperty?.cityId ? cities?.find((item) => item.id === selectedProperty.cityId)
+    : cities?.find((item) => item.id === selectedCityId) ?? cities?.find((item) => item.slug === preferredCity) ?? cities?.[0];
+  const cityId = city?.id;
+  const citySlug = city?.slug;
+  const point = selectedProperty ? { lat: selectedProperty.lat, lng: selectedProperty.lng } : pin?.cityId === cityId ? pin?.point : undefined;
+  const lat = point?.lat;
+  const lng = point?.lng;
+  const center = point ?? (city ? { lat: city.centerLat, lng: city.centerLng } : undefined);
   const [editedAddress, setEditedAddress] = useState<{ propertyId?: string; text: string } | null>(null);
   const address = editedAddress && editedAddress.propertyId === selectedPropertyId
     ? editedAddress.text : selectedProperty?.address ?? '';
@@ -218,19 +231,16 @@ function OrderBridge() {
   const [draftOrderId, setDraftOrderId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accessToken) return;
-    let current = true;
-    void api.cities().then((rows) => {
-      if (current) setDefaultCityId(rows.find((row) => row.slug === 'mashhad')?.id ?? rows[0]?.id ?? '');
-    }).catch(() => { if (current) setError('دریافت شهرها ناموفق بود.'); });
-    return () => { current = false; };
-  }, [accessToken]);
+    if (!accessToken || !citySlug) return;
+    useAdvisorStore.getState().setPricingLocation(citySlug, lat === undefined || lng === undefined ? undefined : { lat, lng });
+  }, [accessToken, citySlug, lat, lng]);
 
   const quoteReady = !isEvaluating && !evaluateError && pricing !== null &&
+    citySlug === preferredCity && lat === pricedCoordinates?.lat && lng === pricedCoordinates?.lng &&
     (pricing.slider?.sliderBps ?? 0) === sliderBps;
 
   const submit = async () => {
-    if (!quoteReady || !pricing || !cityId || busy) return;
+    if (!quoteReady || !pricing || !cityId || !point || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -239,8 +249,8 @@ function OrderBridge() {
         titleFa: selectedProperty?.title ?? 'محل نصب',
         locationType: locationType ?? 'APARTMENT',
         fullAddressFa: address,
-        lat: selectedProperty?.lat ?? 36.2972,
-        lng: selectedProperty?.lng ?? 59.6067,
+        lat: point.lat,
+        lng: point.lng,
         isDefault: true,
       });
       const items = Object.entries(selected).flatMap(([serviceKey, selection]) =>
@@ -340,16 +350,33 @@ function OrderBridge() {
           </select>
         </div>
       ) : null}
+      {citiesError && <p role="alert" className="text-small text-danger">دریافت شهرها ناموفق بود.</p>}
+      {cities?.length === 0 && <p role="status" className="text-small text-secondary">هنوز شهری برای اعزام فعال نشده است.</p>}
+      {!selectedProperty?.cityId && cities && cities.length > 0 && <label className="block space-y-1 text-small font-bold">شهر محل سفارش
+        <select className="form-field w-full" value={cityId ?? ''} onChange={(event) => setSelectedCityId(event.target.value)}>
+          {cities.map((activeCity) => <option key={activeCity.id} value={activeCity.id}>{activeCity.nameFa}</option>)}
+        </select>
+      </label>}
+      {selectedProperty?.cityId && !city && cities && <p role="alert" className="text-small text-danger">شهر ملک انتخابی برای اعزام فعال نیست.</p>}
+      {cityId && center && isMapPoint(center) && <div className="space-y-2">
+        <LocationMap key={cityId} label="نقشه محل سفارش" center={center} point={point}
+          onSelect={selectedProperty ? undefined : (position) => setPin({ cityId, point: position })} />
+        {!selectedProperty && !point && <p className="text-small text-secondary">نقطه دقیق محل نصب را روی نقشه مشخص کنید.</p>}
+        {!selectedProperty && citySlug === 'mashhad' && <div className="flex flex-wrap gap-2">
+          {MASHHAD_PRESETS.map((preset) => <button type="button" key={preset.nameFa} className="choice-chip" onClick={() => setPin({ cityId, point: preset })}>{preset.nameFa}</button>)}
+        </div>}
+      </div>}
       <input
         value={address}
         onChange={(event) => setEditedAddress({ propertyId: selectedPropertyId, text: event.target.value })}
-        placeholder="نشانی کامل محل نصب (مثلاً: بلوار وکیل‌آباد، پلاک ۱۲، واحد ۳)"
+        aria-label="نشانی کامل محل نصب"
+        placeholder="نشانی کامل محل نصب"
         className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary-400 focus:outline-none"
       />
       <button
         type="button"
         onClick={submit}
-        disabled={busy || !quoteReady || !cityId || address.trim().length < 10}
+        disabled={busy || !quoteReady || !cityId || !point || address.trim().length < 10}
         className="btn-primary w-full"
       >
         {busy ? <Loader2 size={16} className="animate-spin" /> : 'ثبت پرونده امنیتی و اعزام کارشناس'}

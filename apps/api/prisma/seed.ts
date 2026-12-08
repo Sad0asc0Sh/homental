@@ -66,10 +66,11 @@ import {
   WalletTransactionStatus,
 } from '@prisma/client';
 
-const prisma = new PrismaClient();
+import { shouldRunPilotSeed } from '../src/config/env.schema';
+import { DEFAULT_DISPATCH_OPERATIONS, DISPATCH_OPERATIONS_KEY } from '../src/modules/admin-config/dispatch-operations-policy';
+import { PLATFORM_WALLET_OWNER_ID } from '../src/modules/wallet-escrow/wallet-escrow.constants';
 
-// Fixed identifier for the single PLATFORM wallet (fees & warranty reserve).
-const PLATFORM_WALLET_OWNER_ID = '00000000-0000-0000-0000-000000000001';
+let prisma: PrismaClient;
 
 // Demo top-up — idempotent: created once, balance increments only on first run.
 const DEMO_TOPUP_IDEMPOTENCY_KEY = 'seed-customer-topup-001';
@@ -1218,6 +1219,7 @@ export const advisoryRules = [
 // ============================================================================
 
 export const platformConfigs = [
+  { key: DISPATCH_OPERATIONS_KEY, value: DEFAULT_DISPATCH_OPERATIONS },
   {
     key: 'pricing.managed',
     value: {
@@ -1743,9 +1745,8 @@ async function seedManagedEconomics(cityId: string, branchId: string): Promise<v
 }
 
 async function main() {
-  if (process.env['NODE_ENV'] === 'production') {
-    throw new Error('The Mashhad demo seed is only available outside production.');
-  }
+  if (!shouldRunPilotSeed(undefined, process.argv.includes('--staging-if-enabled'))) return;
+  prisma = new PrismaClient();
   console.log('🌱 Seeding Homental (pilot: Mashhad)...');
 
   // 1) Branch admin → City → Branch (MUST run first on a fresh database)
@@ -1766,7 +1767,7 @@ async function main() {
   console.log('   • 10 users (super admin, branch admin, 3 technicians, 1 customer, 4 sellers)');
   console.log('   • 4 service definitions with full fa uiSchema + pricingSchema');
   console.log('   • 7 advisory rules (JSON-Logic)');
-  console.log('   • 6 platform configs (pricing, escrow, dispatch)');
+  console.log(`   • ${platformConfigs.length} platform configs (pricing, escrow, dispatch)`);
   console.log('   • Partner stock and installation rates for all four Mashhad services');
 }
 
@@ -1776,10 +1777,10 @@ async function main() {
 if (require.main === module) {
   main()
     .catch((e) => {
-      console.error('❌ Seed failed:', e);
-      process.exit(1);
+      console.error('❌ Seed failed:', e instanceof Error ? e.message : e);
+      process.exitCode = 1;
     })
     .finally(async () => {
-      await prisma.$disconnect();
+      await prisma?.$disconnect();
     });
 }

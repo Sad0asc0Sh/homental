@@ -46,7 +46,8 @@ describe('AdminConfigService — PlatformConfig validation & updates', () => {
     ]);
 
     const list = await service.listAll();
-    expect(list).toHaveLength(5);
+    expect(list).toHaveLength(6);
+    expect(list.find((c) => c.key === 'dispatch.operations')?.value).toMatchObject({ assignedTimeoutMinutes: 30, baseFeeToman: '180000' });
     const escrow = list.find((c) => c.key === 'escrow.split');
     const surge = list.find((c) => c.key === 'pricing.surge');
     expect(escrow?.value).toEqual({ platformCommissionRate: 0.12, warrantyReserveRate: 0.05 });

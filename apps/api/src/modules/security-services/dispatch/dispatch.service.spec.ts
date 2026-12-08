@@ -76,6 +76,8 @@ function buildDispatch(options?: { lockAcquired?: boolean; sliderBps?: number; r
   }
 
   const redis = {
+    acquireLock: jest.fn().mockResolvedValue({ acquired: true, token: 'sweeper-token', key: 'dispatch:sweeper:lock' }),
+    releaseLock: jest.fn().mockResolvedValue(true),
     orderLockKey: (orderId: string) => `dispatch:order:lock:${orderId}`,
     acquireOrderLock: jest.fn(async () => {
       const acquired = !locked && options?.lockAcquired !== false;
@@ -173,7 +175,7 @@ function buildDispatch(options?: { lockAcquired?: boolean; sliderBps?: number; r
   const notificationsService = { send: jest.fn().mockResolvedValue({}) } as unknown as NotificationsService;
 
   const service = new DispatchService(prisma, redis as unknown as RedisService, realtimeService, notificationsService);
-  const sweeper = new DispatchSweeperService(prisma, service, { nodeEnv: 'test' } as AppConfigService);
+  const sweeper = new DispatchSweeperService(prisma, service, { nodeEnv: 'test' } as AppConfigService, redis as unknown as RedisService);
   return {
     service,
     sweeper,
@@ -362,6 +364,22 @@ describe('DispatchService — expanding radius & BRANCH_QUEUE fallback', () => {
 });
 
 describe('DispatchSweeperService — expiry sweeper', () => {
+  it('skips the database when another replica holds the lock', async () => {
+    const { sweeper, prisma, redis } = buildDispatch();
+    redis.acquireLock.mockResolvedValueOnce({ acquired: false, token: null, key: 'dispatch:sweeper:lock' });
+    await expect(sweeper.expireStaleOffers()).resolves.toEqual({ expired: 0, reWavedOrders: 0 });
+    expect(redis.acquireLock).toHaveBeenCalledWith('dispatch:sweeper:lock', 12_000);
+    expect(prisma.dispatchOffer.updateMany).not.toHaveBeenCalled();
+    expect(redis.releaseLock).not.toHaveBeenCalled();
+  });
+
+  it('releases only its own token when a sweep fails', async () => {
+    const { sweeper, prisma, redis } = buildDispatch();
+    (prisma.dispatchOffer.updateMany as jest.Mock).mockRejectedValueOnce(new Error('DB unavailable'));
+    await expect(sweeper.expireStaleOffers()).rejects.toThrow('DB unavailable');
+    expect(redis.releaseLock).toHaveBeenCalledWith('dispatch:sweeper:lock', 'sweeper-token');
+  });
+
   it('expires stale PENDING offers and re-waves affected SEARCHING_EXPERT orders', async () => {
     const { sweeper, prisma, seedOffer } = buildDispatch();
     const staleOffer = seedOffer('tp-a', new Date(Date.now() - 1000));

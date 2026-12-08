@@ -166,6 +166,10 @@ export class CatalogService {
 
   // ── Admin (SUPER_ADMIN) ───────────────────────────────────────────────────
 
+  listAdminServices() {
+    return this.prisma.serviceDefinition.findMany({ orderBy: [{ displayOrder: 'asc' }, { key: 'asc' }] });
+  }
+
   async createService(dto: CreateServiceDefinitionDto) {
     const uiSchema = parseCatalogDocument(uiSchemaZod, dto.uiSchema, 'ساختار uiSchema');
     const pricingSchema = parseCatalogDocument(pricingSchemaZod, dto.pricingSchema, 'ساختار pricingSchema');

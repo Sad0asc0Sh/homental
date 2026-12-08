@@ -13,9 +13,9 @@ async function main(): Promise<void> {
   const app = await bootstrap();
   const config = app.get(AppConfigService);
   await app.listen(config.port);
-  new Logger('Bootstrap').log(
-    `🚀 Homental API ready on http://localhost:${config.port} — docs: http://localhost:${config.port}/docs`,
-  );
+  const url = `http://localhost:${config.port}`;
+  const docs = config.enableSwagger ? ` — docs: ${url}/docs` : '';
+  new Logger('Bootstrap').log(`🚀 Homental API ready on ${url}${docs}`);
 }
 
 main().catch((error: unknown) => {

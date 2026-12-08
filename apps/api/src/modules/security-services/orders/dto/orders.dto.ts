@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
@@ -11,11 +11,13 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
+  Max,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { SupplyMode, UrgencyLevel, ServiceKey } from '@prisma/client';
+import { OrderState, SupplyMode, UrgencyLevel, ServiceKey } from '@prisma/client';
 import { SliderSelectionDto } from '../../pricing/dto/slider-selection.dto';
 
 export class CreateOrderItemDto {
@@ -90,6 +92,33 @@ export class CancelOrderDto {
   reason?: string;
 }
 
+const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
+
+export class OpenDisputeDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 1000)
+  reasonFa!: string;
+}
+
+export class ResolveDisputeDto {
+  @IsIn(['COMPLETED_WARRANTY_ACTIVE', 'CANCELLED'])
+  outcome!: 'COMPLETED_WARRANTY_ACTIVE' | 'CANCELLED';
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 1000)
+  resolutionNoteFa!: string;
+
+  @ValidateIf((dto: ResolveDisputeDto, value) => dto.outcome === 'COMPLETED_WARRANTY_ACTIVE' || value !== undefined)
+  @Matches(/^\d{6}$/)
+  handoverOtp?: string;
+
+  @ValidateIf((_dto, value) => value !== undefined)
+  @Matches(/^(0|[1-9]\d{0,18})$/)
+  technicianPayout?: string;
+}
+
 export class ListOrdersDto {
   @IsOptional()
   @Type(() => Number)
@@ -101,5 +130,10 @@ export class ListOrdersDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number;
+
+  @IsOptional()
+  @IsIn(Object.values(OrderState))
+  state?: OrderState;
 }

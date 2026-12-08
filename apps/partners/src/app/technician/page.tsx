@@ -394,7 +394,7 @@ export default function TechnicianPage() {
   }, []);
 
   const activeOrders = (orders ?? []).filter((order) =>
-    ['EXPERT_ASSIGNED', 'ON_THE_WAY', 'INSPECTING', 'QUOTE_APPROVED', 'IN_PROGRESS', 'HANDOVER_OTP_PENDING'].includes(
+    ['EXPERT_ASSIGNED', 'ON_THE_WAY', 'INSPECTING', 'QUOTE_APPROVED', 'IN_PROGRESS', 'HANDOVER_OTP_PENDING', 'DISPUTED'].includes(
       order.state,
     ),
   );
@@ -761,9 +761,9 @@ export default function TechnicianPage() {
                 </div>
               ) : null}
 
-              {order.state === 'IN_PROGRESS' ? (
+              {order.state === 'IN_PROGRESS' || (order.state === 'DISPUTED' && order.handoverStatus !== 'OTP_PENDING') ? (
                 <div className="space-y-3">
-                  <MeterReadingsForm
+                  {order.state === 'IN_PROGRESS' && <MeterReadingsForm
                     key={`${order.activeRevision}:${latest?.id ?? ''}`}
                     orderId={order.id}
                     lines={meteredLines}
@@ -772,7 +772,7 @@ export default function TechnicianPage() {
                     reconciled={meterReady}
                     busy={busy}
                     runAction={(action) => { void runAction(order.id, action); }}
-                  />
+                  />}
                   {pendingSerials.length > 0 ? (
                     <div className="space-y-2">
                       <p className="text-xs font-bold text-slate-700">ثبت شماره سریال تجهیزات</p>
@@ -905,6 +905,19 @@ export default function TechnicianPage() {
                   </button>
                 </div>
               ) : null}
+
+              {order.state === 'DISPUTED' && order.handoverStatus === 'OTP_PENDING' && (
+                <div className="space-y-2 rounded-input bg-warning-soft p-3 text-small text-warning">
+                  <p>رسیدگی به اختلاف در اختیار مدیر سفارش است. کد تحویل مشتری برای ثبت نتیجه لازم است.</p>
+                  {devOtp[order.id] && <p>کد آزمایشی <bdi dir="ltr">{devOtp[order.id]}</bdi></p>}
+                  <button type="button" className="btn-ghost" disabled={busy || (resendUnlockAt[order.id] ?? 0) > nowSec}
+                    onClick={() => void runAction(order.id, async () => {
+                      const result = await api.resendHandoverOtp(order.id);
+                      if (result.devHandoverOtp) setDevOtp((previous) => ({ ...previous, [order.id]: result.devHandoverOtp as string }));
+                      setResendUnlockAt((previous) => ({ ...previous, [order.id]: Date.now() + 60_000 }));
+                    })}>ارسال مجدد کد تحویل</button>
+                </div>
+              )}
 
               {order.state === 'HANDOVER_OTP_PENDING' ? (
                 <div className="space-y-3">

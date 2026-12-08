@@ -2,6 +2,7 @@ import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { z } from 'zod';
 import { fitsJsonLimits, MAX_VALIDATION_ISSUES, REQUEST_JSON_LIMITS } from '@common/validation/json-limits';
 import { DEFAULT_DISPATCH_PRIORITY, dispatchPrioritySchema } from './dispatch-priority-policy';
+import { DEFAULT_DISPATCH_OPERATIONS, DISPATCH_OPERATIONS_KEY, dispatchOperationsSchema } from './dispatch-operations-policy';
 
 const bundleDiscountSchema = z
   .object({
@@ -94,6 +95,7 @@ export const PLATFORM_CONFIG_SCHEMAS: Readonly<Record<string, z.ZodType<Record<s
   'pricing.surge': surgeSchema,
   'escrow.split': escrowSplitSchema,
   'dispatch.offer': dispatchOfferSchema,
+  [DISPATCH_OPERATIONS_KEY]: dispatchOperationsSchema,
 };
 
 export const PLATFORM_CONFIG_DEFAULTS: Record<string, Record<string, unknown>> = {
@@ -117,6 +119,7 @@ export const PLATFORM_CONFIG_DEFAULTS: Record<string, Record<string, unknown>> =
     platformCommissionRate: 0.15,
     warrantyReserveRate: 0.05,
   },
+  [DISPATCH_OPERATIONS_KEY]: DEFAULT_DISPATCH_OPERATIONS,
   'dispatch.offer': {
     ...DEFAULT_DISPATCH_PRIORITY,
     ttlSeconds: 30,

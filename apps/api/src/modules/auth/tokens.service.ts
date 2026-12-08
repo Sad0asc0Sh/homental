@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AppConfigService } from '@config/app-config.service';
 import { parseDurationToMs } from '@common/utils/duration.util';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { RealtimeService } from '@infra/realtime/realtime.service';
 import type { AccessJwtPayload, RefreshJwtPayload } from './auth.jwt-payload';
 
 export interface TokenPair {
@@ -35,6 +36,7 @@ export class TokensService {
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async issueTokenPair(user: User, deviceInfo?: string, ip?: string): Promise<TokenPair> {
@@ -50,7 +52,7 @@ export class TokensService {
         expiresAt: new Date(Date.now() + parseDurationToMs(this.config.jwtRefreshTtl)),
       },
     });
-    return { accessToken: await this.signAccessToken(user), refreshToken };
+    return { accessToken: await this.signAccessToken(user, sessionId), refreshToken };
   }
 
   async rotate(refreshToken: string, ip?: string, deviceInfo?: string): Promise<RotationResult> {
@@ -119,18 +121,21 @@ export class TokensService {
     if (!rotated) return this.rejectReuse(session.userId);
 
     return {
-      accessToken: await this.signAccessToken(session.user),
+      accessToken: await this.signAccessToken(session.user, newSessionId),
       refreshToken: newRefreshToken,
       user: session.user,
     };
   }
 
   async revokeByToken(userId: string, refreshToken: string): Promise<boolean> {
-    const result = await this.prisma.refreshSession.updateMany({
+    const [revoked] = await this.prisma.refreshSession.updateManyAndReturn({
       where: { tokenHash: sha256(refreshToken), userId, revokedAt: null },
       data: { revokedAt: new Date() },
+      select: { id: true },
     });
-    return result.count === 1;
+    if (!revoked) return false;
+    await this.realtime.disconnectUser(userId, revoked.id);
+    return true;
   }
 
   private async rejectReuse(userId: string): Promise<never> {
@@ -146,6 +151,7 @@ export class TokensService {
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.realtime.disconnectUser(userId);
   }
 
   /** `jsonwebtoken` v9 types TTLs as `number | StringValue` — env strings are valid values. */
@@ -153,8 +159,8 @@ export class TokensService {
     return value as JwtSignOptions['expiresIn'];
   }
 
-  private async signAccessToken(user: User): Promise<string> {
-    const payload: AccessJwtPayload = { sub: user.id, phone: user.phone, role: user.role };
+  private async signAccessToken(user: User, sid: string): Promise<string> {
+    const payload: AccessJwtPayload = { sub: user.id, phone: user.phone, role: user.role, sid };
     return this.jwtService.signAsync(payload, {
       secret: this.config.jwtAccessSecret,
       expiresIn: this.ttl(this.config.jwtAccessTtl),

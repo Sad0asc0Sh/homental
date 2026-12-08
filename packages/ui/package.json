@@ -8,6 +8,8 @@
     "./dialog": "./src/Dialog.tsx",
     "./otp": "./src/OtpDialog.tsx",
     "./wallet": "./src/WalletLedger.tsx",
+    "./notifications": "./src/NotificationCenter.tsx",
+    "./withdrawals": "./src/WalletWithdrawals.tsx",
     "./order-state": "./src/order-state.tsx",
     "./pwa": "./src/PwaRuntime.tsx"
   },

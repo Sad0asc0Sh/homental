@@ -76,6 +76,7 @@ async function fixtures(prisma: PrismaService) {
     const cable = await addOffer(sellerA.profile.id, 'kit', 50_007n, 300);
     const recorder = await addOffer(sellerB.profile.id, 'recorder', 2_000_021n, 8_001);
     const customer = await db.user.create({ data: { phone: `${key}-customer`, role: 'CUSTOMER', status: 'ACTIVE' } });
+    const admin = await db.user.create({ data: { phone: `${key}-admin`, role: 'SUPER_ADMIN', status: 'ACTIVE' } });
     const customerProfile = await db.customerProfile.create({ data: { userId: customer.id } });
     const address = await db.address.create({ data: {
       customerId: customerProfile.id, cityId: city.id, titleFa: 'خانه', fullAddressFa: 'نشانی مشتری',
@@ -100,7 +101,7 @@ async function fixtures(prisma: PrismaService) {
     } });
     return {
       city, branch, address, technicianA, technicianB, sellerA, sellerB, camera, cable, recorder, customer: actor(customer),
-      customerWallet, platform, definition, rate,
+      customerWallet, platform, definition, rate, admin: actor(admin),
     };
   });
 }
@@ -116,6 +117,8 @@ describePostgres('Phase 11C B2B procurement on PostgreSQL', () => {
   const pricing = new PricingService(db, new PricingSchemaInterpreter(new JsonLogicEvaluator()), factorStub);
   const orders = new OrdersService(
     db, pricing, wallet, { send: jest.fn().mockResolvedValue({}) } as unknown as NotificationsService, new EventEmitter2(),
+    {} as import('@modules/security-services/warranty/warranty.service').WarrantyService,
+    {} as import('@infra/realtime/realtime.service').RealtimeService,
   );
   let f: Awaited<ReturnType<typeof fixtures>>;
   let app: INestApplication;
@@ -128,12 +131,12 @@ describePostgres('Phase 11C B2B procurement on PostgreSQL', () => {
       providers: [
         { provide: B2BSupplyService, useValue: b2b },
         { provide: WalletEscrowService, useValue: wallet },
-        { provide: AppConfigService, useValue: { isProduction: false } },
+        { provide: AppConfigService, useValue: { allowLocalProviders: true } },
       ],
     }).overrideGuard(JwtAuthGuard).useValue({
       canActivate(context: ExecutionContext) {
         const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-        request.user = [f.technicianA.actor, f.technicianB.actor, f.sellerA.actor, f.sellerB.actor, f.customer]
+        request.user = [f.technicianA.actor, f.technicianB.actor, f.sellerA.actor, f.sellerB.actor, f.customer, f.admin]
           .find(({ id }) => id === request.get('x-test-user'));
         return Boolean(request.user);
       },
@@ -171,7 +174,7 @@ describePostgres('Phase 11C B2B procurement on PostgreSQL', () => {
     try {
       if (!f) return;
       await db.$transaction(async (tx) => {
-        const actors = [f.technicianA.actor, f.technicianB.actor, f.sellerA.actor, f.sellerB.actor, f.customer];
+        const actors = [f.technicianA.actor, f.technicianB.actor, f.sellerA.actor, f.sellerB.actor, f.customer, f.admin];
         await tx.sellerOffer.deleteMany({ where: { id: { in: [f.camera.offer.id, f.cable.offer.id, f.recorder.offer.id] } } });
         await tx.product.deleteMany({ where: { id: { in: [f.camera.product.id, f.cable.product.id, f.recorder.product.id] } } });
         await tx.sellerProfile.deleteMany({ where: { id: { in: [f.sellerA.profile.id, f.sellerB.profile.id] } } });
@@ -301,15 +304,27 @@ describePostgres('Phase 11C B2B procurement on PostgreSQL', () => {
     expect(order.grandTotal).toBe(order.goodsTotal + order.freightTotal);
     await db.sellerProfile.update({ where: { id: f.sellerA.profile.id }, data: { sellerAppFeeFlat: fee * 2n } });
     await expect(b2b.dispatchFulfillment(f.sellerA.actor, car.id)).rejects.toBeInstanceOf(NotFoundException);
-    await expect(b2b.confirmDelivery(f.sellerA.actor, car.id)).rejects.toBeInstanceOf(NotFoundException);
+    const confirm = (id: string, as: AuthenticatedUser, body = {}) =>
+      request(`/partner-supply/fulfillments/${id}/confirm-delivery`, as, body);
+    expect(await confirm(bike.id, f.sellerA.actor)).toMatchObject({ status: 404 });
+    expect(await confirm(bike.id, f.technicianA.actor)).toMatchObject({ status: 409 });
+    expect(await db.escrowPosition.findUnique({ where: { b2bSupplyOrderId: order.id } })).toMatchObject({ status: 'OPEN' });
 
-    expect(await b2b.confirmDelivery(f.sellerA.actor, bike.id)).toMatchObject({ status: 'DELIVERED', orderStatus: 'DISPATCHED' });
+    expect(await b2b.dispatchFulfillment(f.sellerA.actor, bike.id)).toMatchObject({ status: 'DISPATCHED' });
+    expect(await confirm(bike.id, f.sellerA.actor)).toMatchObject({ status: 404 });
+    expect(await confirm(bike.id, f.technicianB.actor)).toMatchObject({ status: 404 });
+    expect(await confirm(bike.id, f.technicianA.actor)).toMatchObject({ status: 201, payload: { status: 'DELIVERED', orderStatus: 'DISPATCHED' } });
     await expect(b2b.cancel(f.technicianA.actor, order.id)).rejects.toBeInstanceOf(ConflictException);
     expect(await b2b.dispatchFulfillment(f.sellerB.actor, car.id)).toMatchObject({ status: 'DISPATCHED', orderStatus: 'DISPATCHED' });
     expect(await readWallet(f.sellerA.wallet.id)).toMatchObject({ balance: 0n });
     expect(await db.sellerOffer.findUniqueOrThrow({ where: { id: f.camera.offer.id } })).toMatchObject({ onHandQty: 4, reservedQty: 0 });
-    const final = await Promise.all([b2b.confirmDelivery(f.technicianA.actor, car.id), b2b.confirmDelivery(f.sellerB.actor, car.id)]);
+    expect(await confirm(car.id, f.admin)).toMatchObject({ status: 400 });
+    const resolution = 'رسید تحویل بررسی و تأیید شد.';
+    const final = await Promise.all([b2b.confirmDelivery(f.admin, car.id, resolution), b2b.confirmDelivery(f.admin, car.id, resolution)]);
     expect(final).toMatchObject([{ orderStatus: 'DELIVERED' }, { orderStatus: 'DELIVERED' }]);
+    expect(await db.supplyFulfillment.findUnique({ where: { id: car.id } })).toMatchObject({
+      deliveryConfirmedByUserId: f.admin.id, deliveredAt: expect.any(Date), notesFa: resolution,
+    });
     expect(await db.sellerOffer.findUniqueOrThrow({ where: { id: f.recorder.offer.id } })).toMatchObject({ onHandQty: 4, reservedQty: 0 });
     expect(await db.escrowPosition.findUniqueOrThrow({ where: { b2bSupplyOrderId: order.id } })).toMatchObject({
       status: 'SETTLED', heldAmount: order.grandTotal, settledAmount: order.grandTotal,

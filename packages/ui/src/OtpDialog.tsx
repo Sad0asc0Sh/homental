@@ -34,6 +34,7 @@ export function OtpDialog({ requestOtp, verifyOtp, onDone }: OtpDialogProps) {
       if (isPhone) {
         const result = await requestOtp(normalizedPhone);
         setDevCode(result.devCode);
+        if (result.devCode && /^\d{6}$/.test(result.devCode)) setCode(result.devCode);
         setStep('code');
       } else {
         await verifyOtp(normalizedPhone, normalizedCode);
@@ -48,7 +49,7 @@ export function OtpDialog({ requestOtp, verifyOtp, onDone }: OtpDialogProps) {
   return <Dialog title="ورود با شماره موبایل" size="compact" onClose={onDone} initialFocus={input}>
     <form onSubmit={submit} className="form-stack">
       {!isPhone && devCode && <p className="rounded-input bg-warning-soft p-3 text-small text-warning">
-        حالت توسعه — کد آزمایشی: <bdi dir="ltr">{devCode}</bdi>
+        کد آزمایشی <bdi dir="ltr">{devCode}</bdi>
       </p>}
       <label htmlFor={id} className="text-small font-bold">{isPhone ? 'شماره موبایل' : 'کد تأیید'}</label>
       <input key={step} ref={input} id={id} type={isPhone ? 'tel' : 'text'} dir="ltr"

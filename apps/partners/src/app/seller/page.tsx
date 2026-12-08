@@ -193,7 +193,7 @@ function SellerPortal() {
       if (shipment.status === 'RESERVED') {
         await api.dispatchSellerFulfillment(shipment.fulfillmentId);
         setNotice('ارسال ثبت شد.');
-      } else {
+      } else if (shipment.orderKind === 'B2C' && shipment.status === 'DISPATCHED') {
         await api.confirmSupplyDelivery(shipment.fulfillmentId);
         setNotice('تحویل ثبت شد.');
       }
@@ -252,10 +252,13 @@ function SellerPortal() {
                   <dd>{formatToman(shipment.netReceivable, 'full')}</dd>
                 </div>
               </dl>
-              {shipment.status === 'DISPATCHED' || shipment.status === 'RESERVED' ? (
+              {shipment.status === 'RESERVED' || (shipment.orderKind === 'B2C' && shipment.status === 'DISPATCHED') ? (
                 <button type="button" onClick={() => void moveShipment(shipment)} disabled={actionId !== null} className="btn-primary !py-2 text-xs">
                   {shipment.status === 'RESERVED' ? 'ثبت ارسال' : 'تأیید تحویل'}
                 </button>
+              ) : null}
+              {shipment.orderKind === 'B2B' && shipment.status === 'DISPATCHED' ? (
+                <p className="text-xs text-muted">در انتظار تأیید دریافت توسط نصاب</p>
               ) : null}
             </article>
           ))}

@@ -11,6 +11,7 @@ export const ORDER_STATES = [
   'QUOTE_APPROVED',
   'IN_PROGRESS',
   'HANDOVER_OTP_PENDING',
+  'DISPUTED',
   'COMPLETED_WARRANTY_ACTIVE',
   'CANCELLED',
 ] as const;
@@ -33,6 +34,7 @@ export const ORDER_STATE_META: Record<OrderState, OrderStateMeta> = {
   QUOTE_APPROVED: { labelFa: 'پیش‌فاکتور تأیید شد', className: 'bg-indigo-50 text-indigo-700' },
   IN_PROGRESS: { labelFa: 'در حال اجرا', className: 'bg-indigo-50 text-indigo-700' },
   HANDOVER_OTP_PENDING: { labelFa: 'در انتظار تحویل', className: 'bg-amber-50 text-amber-700' },
+  DISPUTED: { labelFa: 'در حال رسیدگی به اختلاف', className: 'bg-amber-50 text-amber-700' },
   COMPLETED_WARRANTY_ACTIVE: { labelFa: 'گارانتی فعال', className: 'bg-emerald-50 text-emerald-700' },
   CANCELLED: { labelFa: 'لغو‌شده', className: 'bg-red-50 text-red-600' },
 };
@@ -66,4 +68,8 @@ export const WALLET_TX_TYPE_FA: Record<string, string> = {
   TECHNICIAN_PAYOUT: 'تسویه نصاب',
   SELLER_PAYOUT: 'تسویه فروش',
   SELLER_APP_FEE: 'هزینه خدمات حساب فروشنده',
+  WITHDRAWAL_HOLD: 'مبلغ درخواست برداشت',
+  WITHDRAWAL_REFUND: 'بازگشت مبلغ برداشت',
+  RESERVE_DISBURSEMENT: 'پرداخت خسارت گارانتی',
+  FULFILLMENT_DISBURSEMENT: 'پرداخت هزینه ارسال',
 };

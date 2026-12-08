@@ -6,6 +6,8 @@ const required = [
   'PHASE11C_CASES_TEST_DATABASE_URL',
   'PHASE12C_PROPERTIES_TEST_DATABASE_URL',
   'PHASE13A_TEST_DATABASE_URL',
+  'PILOT_TEST_DATABASE_URL',
+  'PILOT_OPERATIONS_TEST_DATABASE_URL',
 ];
 
 const missing = required.filter((key) => !process.env[key]?.trim());

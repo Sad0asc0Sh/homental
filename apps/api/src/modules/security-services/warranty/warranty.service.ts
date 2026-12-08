@@ -73,14 +73,15 @@ export class WarrantyService {
     orderId: string,
     dto: RegisterHardwareUnitsDto,
   ) {
-    const order = await this.requireAssignedOrder(actor, orderId, OrderState.IN_PROGRESS);
+    const order = await this.requireAssignedOrder(actor, orderId);
+    this.assertHandoverPreparation(order.state);
 
     if (order.pricingVersion === MANAGED_PRICING_VERSION) {
       return this.prisma.$transaction(async (db) => {
         const [current] = await db.$queryRaw<{ state: OrderState; activeRevision: number }[]>`
           SELECT "state", "activeRevision" FROM "ServiceOrder" WHERE "id" = ${orderId}::uuid FOR UPDATE
         `;
-        if (current?.state !== 'IN_PROGRESS' || current.activeRevision !== order.activeRevision) {
+        if (current?.state !== order.state || current.activeRevision !== order.activeRevision) {
           throw new ConflictException('نسخه یا وضعیت سفارش تغییر کرده است.');
         }
         const revision = await activeManagedRevision(db, order);
@@ -144,7 +145,13 @@ export class WarrantyService {
     orderId: string,
     dto: { defaultPasswordsChanged: boolean; technicianAccessRevoked: boolean },
   ) {
-    const assigned = await this.requireAssignedOrder(actor, orderId, OrderState.IN_PROGRESS);
+    const assigned = await this.requireAssignedOrder(actor, orderId);
+    this.assertHandoverPreparation(assigned.state);
+    const fromState = assigned.state;
+    const state = fromState === 'DISPUTED' ? 'DISPUTED' : 'HANDOVER_OTP_PENDING';
+    if (fromState === 'DISPUTED' && assigned.handoverOtpHash) {
+      throw new ConflictException('برای ارسال کد جدید از گزینه ارسال مجدد کد تحویل استفاده کنید.');
+    }
 
     if (dto.defaultPasswordsChanged !== true || dto.technicianAccessRevoked !== true) {
       throw new BadRequestException('تأیید تغییر رمزهای پیش‌فرض و حذف دسترسی نصاب برای تحویل کار الزامی است.');
@@ -161,7 +168,7 @@ export class WarrantyService {
           SELECT "state" FROM "ServiceOrder"
           WHERE "id" = ${orderId}::uuid AND "technicianId" = ${actor.id}::uuid FOR UPDATE
         `;
-        if (current?.state !== 'IN_PROGRESS') throw new ConflictException('وضعیت سفارش تغییر کرده است.');
+        if (current?.state !== fromState) throw new ConflictException('وضعیت سفارش تغییر کرده است.');
       }
       const order = await this.reloadOrder(orderId, db);
       await assertMeteredReconciled(db, order);
@@ -173,11 +180,11 @@ export class WarrantyService {
           metadata: { items: unpackagedItems },
         });
       }
-      assertValidTransition(OrderState.IN_PROGRESS, OrderState.HANDOVER_OTP_PENDING);
+      if (fromState !== state) assertValidTransition(fromState, state);
       const updated = await db.serviceOrder.updateMany({
-        where: { id: order.id, state: OrderState.IN_PROGRESS, technicianId: actor.id },
+        where: { id: order.id, state: fromState, technicianId: actor.id, ...(fromState === 'DISPUTED' ? { handoverOtpHash: null } : {}) },
         data: {
-          state: OrderState.HANDOVER_OTP_PENDING,
+          state,
           handoverOtpHash,
           handoverOtpExpiresAt: new Date(Date.now() + HANDOVER_OTP_TTL_MS),
           handoverAttempts: 0,
@@ -188,7 +195,7 @@ export class WarrantyService {
       if (updated.count === 0) {
         throw new ConflictException('وضعیت سفارش تغییر کرده است؛ دوباره تلاش کنید.');
       }
-      await db.orderStateTransition.create({
+      if (fromState !== state) await db.orderStateTransition.create({
         data: {
           orderId: order.id,
           fromState: OrderState.IN_PROGRESS,
@@ -213,14 +220,17 @@ export class WarrantyService {
     });
 
     const devHandoverOtp =
-      !this.config.isProduction && this.config.otpDevEcho ? otp : undefined;
-    return { orderId: order.id, state: 'HANDOVER_OTP_PENDING', devHandoverOtp };
+      this.config.otpDevEcho ? otp : undefined;
+    return { orderId: order.id, state, devHandoverOtp };
   }
 
   // ── Step 2b: resend OTP (expired-code recovery — no order deadlock) ───────
 
   async resendHandoverOtp(actor: AuthenticatedUser, orderId: string) {
-    const order = await this.requireAssignedOrder(actor, orderId, OrderState.HANDOVER_OTP_PENDING);
+    const order = await this.requireAssignedOrder(actor, orderId);
+    if (order.state !== 'HANDOVER_OTP_PENDING' && (order.state !== 'DISPUTED' || !order.handoverOtpHash || !order.privacyChecklistSignedAt)) {
+      throw new BadRequestException('هنوز برای این سفارش کد تحویل صادر نشده است.');
+    }
     this.notificationsService.assertSmsAvailable();
     if (order.handoverAttempts >= MAX_HANDOVER_ATTEMPTS) {
       throw new BadRequestException({
@@ -243,7 +253,7 @@ export class WarrantyService {
     const otp = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const salt = randomBytes(16).toString('hex');
     const renewed = await this.prisma.serviceOrder.updateMany({
-      where: { id: order.id, state: 'HANDOVER_OTP_PENDING', technicianId: actor.id, handoverAttempts: { lt: MAX_HANDOVER_ATTEMPTS } },
+      where: { id: order.id, state: order.state, technicianId: actor.id, handoverAttempts: { lt: MAX_HANDOVER_ATTEMPTS } },
       data: {
         handoverOtpHash: `${salt}:${scryptSync(otp, salt, 32).toString('hex')}`,
         handoverOtpExpiresAt: new Date(Date.now() + HANDOVER_OTP_TTL_MS),
@@ -262,7 +272,7 @@ export class WarrantyService {
     });
 
     const devHandoverOtp =
-      !this.config.isProduction && this.config.otpDevEcho ? otp : undefined;
+      this.config.otpDevEcho ? otp : undefined;
     return { orderId: order.id, resent: true, devHandoverOtp };
   }
 
@@ -272,7 +282,24 @@ export class WarrantyService {
     const assigned = await this.requireAssignedOrder(actor, orderId);
     if (assigned.state === 'COMPLETED_WARRANTY_ACTIVE') return this.completedHandover(this.prisma, orderId, actor.id);
     if (assigned.state !== 'HANDOVER_OTP_PENDING') throw new BadRequestException('وضعیت سفارش برای تحویل مناسب نیست.');
+    return this.finishHandover(actor, orderId, 'HANDOVER_OTP_PENDING', dto.otp);
+  }
+
+  async completeDisputedHandover(actor: AuthenticatedUser, orderId: string, otp: string, resolutionNoteFa: string) {
+    if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'BRANCH_ADMIN') throw new ForbiddenException();
+    if (!resolutionNoteFa.trim()) throw new BadRequestException('توضیح رسیدگی به اختلاف الزامی است.');
+    const { state, warrantyPolicyNumber, coverageMonths } = await this.finishHandover(actor, orderId, 'DISPUTED', otp, resolutionNoteFa);
+    return { orderId, state, warrantyPolicyNumber, coverageMonths };
+  }
+
+  private async finishHandover(
+    actor: AuthenticatedUser, orderId: string, fromState: 'HANDOVER_OTP_PENDING' | 'DISPUTED', otp: string, resolutionNoteFa?: string,
+  ) {
     const order = await this.reloadOrder(orderId);
+    if ((actor.role === 'BRANCH_ADMIN' && (!actor.branchId || order.branchId !== actor.branchId)) ||
+        (actor.role === 'TECHNICIAN' && order.technicianId !== actor.id)) throw new NotFoundException('سفارش یافت نشد.');
+    const technicianId = order.technicianId;
+    if (order.state !== fromState || !technicianId) throw new ConflictException('وضعیت سفارش برای تحویل مناسب نیست.');
     if (!order.handoverOtpHash || !order.handoverOtpExpiresAt || !order.privacyChecklistSignedAt) {
       throw new BadRequestException('چک‌لیست یا کد تحویل برای این سفارش ثبت نشده است.');
     }
@@ -280,7 +307,8 @@ export class WarrantyService {
     if (missing.length > 0) throw new BadRequestException('ثبت شماره سریال اقلام سفارش کامل نیست.');
     const now = new Date();
     const guard = {
-      id: order.id, state: OrderState.HANDOVER_OTP_PENDING, technicianId: actor.id,
+      id: order.id, state: fromState, technicianId,
+      ...(actor.role === 'BRANCH_ADMIN' ? { branchId: actor.branchId } : {}),
       ...(order.pricingVersion === MANAGED_PRICING_VERSION ? { activeRevision: order.activeRevision } : {}),
       handoverOtpHash: order.handoverOtpHash, handoverAttempts: { lt: MAX_HANDOVER_ATTEMPTS },
       handoverOtpExpiresAt: { gt: now },
@@ -291,7 +319,7 @@ export class WarrantyService {
     if (order.handoverOtpExpiresAt <= now) {
       throw new BadRequestException('کد تحویل منقضی شده است؛ از تکنسین بخواهید کد جدید صادر کند.');
     }
-    if (!this.verifyOtp(dto.otp, order.handoverOtpHash)) {
+    if (!this.verifyOtp(otp, order.handoverOtpHash)) {
       await this.prisma.serviceOrder.updateMany({ where: guard, data: { handoverAttempts: { increment: 1 } } });
       throw new BadRequestException(order.handoverAttempts + 1 >= MAX_HANDOVER_ATTEMPTS
         ? 'تعداد تلاش کد تحویل به سقف مجاز رسید؛ با پشتیبانی شعبه تماس بگیرید.'
@@ -301,7 +329,7 @@ export class WarrantyService {
     const amount = order.finalQuoteAmount;
 
     const result = await this.prisma.$transaction(async (db) => {
-      assertValidTransition('HANDOVER_OTP_PENDING', 'COMPLETED_WARRANTY_ACTIVE');
+      assertValidTransition(fromState, 'COMPLETED_WARRANTY_ACTIVE');
       const updated = await db.serviceOrder.updateMany({
         where: guard,
         data: {
@@ -310,22 +338,22 @@ export class WarrantyService {
       });
       if (updated.count === 0) {
         const current = await db.serviceOrder.findUnique({ where: { id: orderId } });
-        if (current?.state === 'COMPLETED_WARRANTY_ACTIVE' && current.technicianId === actor.id) {
-          return { replay: await this.completedHandover(db, orderId, actor.id) };
+        if (current?.state === 'COMPLETED_WARRANTY_ACTIVE' && current.technicianId === technicianId && current.branchId === order.branchId) {
+          return { replay: await this.completedHandover(db, orderId, technicianId) };
         }
         throw new ConflictException('وضعیت سفارش یا کد تحویل تغییر کرده است.');
       }
       await db.orderStateTransition.create({
         data: {
-          orderId, fromState: 'HANDOVER_OTP_PENDING', toState: 'COMPLETED_WARRANTY_ACTIVE',
-          actorUserId: actor.id, actorRole: actor.role, reason: 'تحویل موفق با تأیید مشتری',
-          metadata: { otpVerified: true, privacyChecklistSigned: true },
+          orderId, fromState, toState: 'COMPLETED_WARRANTY_ACTIVE',
+          actorUserId: actor.id, actorRole: actor.role, reason: resolutionNoteFa ?? 'تحویل موفق با تأیید مشتری',
+          metadata: { otpVerified: true, privacyChecklistSigned: true, ...(resolutionNoteFa ? { resolutionNoteFa } : {}) },
         },
       });
       const split = order.pricingVersion === MANAGED_PRICING_VERSION
-        ? await settleManagedSupply(db, this.walletEscrowService, order, actor.id)
+        ? await settleManagedSupply(db, this.walletEscrowService, order, technicianId)
         : await this.walletEscrowService.releaseEscrowAndSplit({
-          orderId, customerUserId: order.customerId, technicianUserId: actor.id,
+          orderId, customerUserId: order.customerId, technicianUserId: technicianId,
           branchId: order.branchId, totalAmount: amount, idempotencyKey: `escrow:release:${orderId}`,
         }, db);
 
@@ -343,7 +371,7 @@ export class WarrantyService {
         },
       });
       await db.technicianProfile.update({
-        where: { userId: actor.id }, data: { completedJobs: { increment: 1 } },
+        where: { userId: technicianId }, data: { completedJobs: { increment: 1 } },
       });
       return { warranty, payout: split.technicianPayout };
     });
@@ -524,7 +552,7 @@ export class WarrantyService {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  private async requireAssignedOrder(actor: AuthenticatedUser, orderId: string, state?: OrderState) {
+  private async requireAssignedOrder(actor: AuthenticatedUser, orderId: string) {
     if (actor.role !== 'TECHNICIAN') {
       throw new ForbiddenException({ statusCode: 403, message: 'این عملیات مخصوص تکنسین سفارش است.' });
     }
@@ -532,10 +560,13 @@ export class WarrantyService {
     if (!order || order.technicianId !== actor.id) {
       throw new NotFoundException({ statusCode: 404, message: 'سفارش یافت نشد.' });
     }
-    if (state && order.state !== state) {
-      throw new BadRequestException({ statusCode: 400, message: 'وضعیت سفارش برای این عملیات مناسب نیست.' });
-    }
     return order;
+  }
+
+  private assertHandoverPreparation(state: OrderState): void {
+    if (state !== 'IN_PROGRESS' && state !== 'DISPUTED') {
+      throw new BadRequestException('وضعیت سفارش برای این عملیات مناسب نیست.');
+    }
   }
 
   private async reloadOrder(orderId: string, db: Prisma.TransactionClient = this.prisma) {

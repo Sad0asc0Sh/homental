@@ -3,16 +3,24 @@
 import { useState } from 'react';
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react';
 import { AdvisoryRulesTab } from '@/components/admin/AdvisoryRulesTab';
+import { AdminCatalogTab } from '@/components/admin/AdminCatalogTab';
+import { AdminOrdersTab } from '@/components/admin/AdminOrdersTab';
+import { AdminPayoutsTab } from '@/components/admin/AdminPayoutsTab';
+import { AdminSellersTab } from '@/components/admin/AdminSellersTab';
 import { CitiesBranchesTab } from '@/components/admin/CitiesBranchesTab';
 import { FinanceTab } from '@/components/admin/FinanceTab';
 import { PlatformConfigTab } from '@/components/admin/PlatformConfigTab';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { useAuthStore } from '@/store/auth.store';
 
-type AdminTab = 'finance' | 'cities-branches' | 'advisory' | 'config';
+type AdminTab = 'finance' | 'payouts' | 'orders' | 'catalog' | 'sellers' | 'cities-branches' | 'advisory' | 'config';
 
 const TABS: Array<{ key: AdminTab; labelFa: string }> = [
   { key: 'finance', labelFa: 'داشبورد مالی و صندوق ۵٪ ضمانت' },
+  { key: 'payouts', labelFa: 'برداشت و پرداخت ذخایر' },
+  { key: 'orders', labelFa: 'سفارش‌ها و اختلاف‌ها' },
+  { key: 'catalog', labelFa: 'مدیریت کاتالوگ' },
+  { key: 'sellers', labelFa: 'مدیریت فروشندگان' },
   { key: 'cities-branches', labelFa: 'توسعه شهرها و نمایندگی‌ها' },
   { key: 'advisory', labelFa: 'قوانین مشاوره هوشمند' },
   { key: 'config', labelFa: 'تنظیمات داینامیک پلتفرم' },
@@ -73,27 +81,27 @@ export default function SuperAdminPage() {
     <main className="mx-auto max-w-5xl space-y-5 px-4 pb-16 pt-6">
       <header>
         <h1 className="text-xl font-extrabold text-primary-950">پنل مدیریت کل هومنتال</h1>
-        <p className="text-xs text-slate-500">
-          کنترل متمرکز مالی، ذخیره ریسک ضمانت، توسعه شهرها و قوانین هوشمند
-        </p>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <nav aria-label="بخش‌های مدیریت کل" className="flex flex-wrap gap-2">
         {TABS.map((item) => (
           <button
             key={item.key}
             type="button"
             onClick={() => setTab(item.key)}
-            className={`chip text-xs font-bold ${
-              tab === item.key ? 'bg-primary-900 text-white' : 'border border-slate-200 text-slate-600'
-            }`}
+            aria-pressed={tab === item.key}
+            className="choice-chip"
           >
             {item.labelFa}
           </button>
         ))}
-      </div>
+      </nav>
 
       {tab === 'finance' ? <FinanceTab /> : null}
+      {tab === 'payouts' ? <AdminPayoutsTab /> : null}
+      {tab === 'orders' ? <AdminOrdersTab /> : null}
+      {tab === 'catalog' ? <AdminCatalogTab /> : null}
+      {tab === 'sellers' ? <AdminSellersTab /> : null}
       {tab === 'cities-branches' ? <CitiesBranchesTab /> : null}
       {tab === 'advisory' ? <AdvisoryRulesTab /> : null}
       {tab === 'config' ? <PlatformConfigTab /> : null}

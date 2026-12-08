@@ -38,7 +38,7 @@ export class CitiesBranchesService {
   listActiveCities() {
     return this.prisma.city.findMany({
       where: { isActive: true },
-      orderBy: { launchOrder: 'asc' },
+      orderBy: [{ launchOrder: 'asc' }, { slug: 'asc' }],
       select: { id: true, slug: true, nameFa: true, nameEn: true, centerLat: true, centerLng: true },
     });
   }

@@ -28,6 +28,7 @@ function errorMessage(body: unknown): string {
 // Fixtures live in the disposable database provisioned for this suite.
 describePostgres('Phase 13A production boundaries', () => {
   let app: INestApplication;
+  let replica: INestApplication;
   let db: PrismaService;
   let base: string;
   let customer: User;
@@ -44,8 +45,8 @@ describePostgres('Phase 13A production boundaries', () => {
     return fetch(base + '/api/v1' + path, { method, headers, body: JSON.stringify(body) });
   }
 
-  function socketFor(token?: string, origin = allowedOrigin) {
-    const socket = io(base + '/dispatch', {
+  function socketFor(token?: string, origin = allowedOrigin, host = base) {
+    const socket = io(host + '/dispatch', {
       transports: ['websocket'], reconnection: false, timeout: 3000, forceNew: true, autoConnect: false,
       auth: { token }, extraHeaders: { Origin: origin },
     });
@@ -72,17 +73,24 @@ describePostgres('Phase 13A production boundaries', () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
       NODE_ENV: 'production',
+      APP_ENV: 'production',
       DATABASE_URL: databaseUrl,
       REDIS_URL: process.env['PHASE11B_TEST_REDIS_URL'],
       CORS_ORIGINS: allowedOrigin,
+      TRUST_PROXY: '127.0.0.1',
       JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
       JWT_REFRESH_SECRET: randomBytes(32).toString('hex'),
       OTP_DEV_ECHO: 'false',
+      ALLOW_STAGING_PROVIDERS: 'false',
+      ENABLE_SWAGGER: undefined,
     });
     app = await bootstrap();
     app.useLogger(false);
     await app.listen(0, '127.0.0.1');
     base = await app.getUrl();
+    replica = await bootstrap();
+    replica.useLogger(false);
+    await replica.listen(0, '127.0.0.1');
     db = app.get(PrismaService);
     const city = await db.city.create({
       data: { slug: randomUUID(), nameFa: 'شهر آزمون', nameEn: 'Fixture City', centerLat: coordinates.lat, centerLng: coordinates.lng },
@@ -116,6 +124,7 @@ describePostgres('Phase 13A production boundaries', () => {
     for (const socket of sockets) socket.disconnect();
     try {
       await app?.close();
+      await replica?.close();
     } finally {
       jest.restoreAllMocks();
     }
@@ -125,6 +134,10 @@ describePostgres('Phase 13A production boundaries', () => {
     const health = await fetch(base + '/health');
     expect(health.status).toBe(200);
     expect(await health.json()).toMatchObject({ healthy: true, postgres: { healthy: true }, redis: { healthy: true } });
+  });
+
+  it('keeps the docs disabled by default', async () => {
+    expect((await fetch(base + '/docs', { redirect: 'manual' })).status).toBe(404);
   });
 
   it('returns a bounded 413 for bodies above the HTTP limit and stays healthy', async () => {
@@ -314,11 +327,12 @@ describePostgres('Phase 13A production boundaries', () => {
     const other = await db.user.create({ data: { phone: phoneFixture(), role: 'CUSTOMER', status: 'ACTIVE' } });
     const otherTokens = await app.get(TokensService).issueTokenPair(other);
     expect((await request('/wallet/me', otherTokens.refreshToken)).status).toBe(401);
-    await expect(connect(socketFor(customerTokens.accessToken, 'https://other.example.invalid'))).rejects.toThrow();
+    const active = await app.get(TokensService).issueTokenPair(customer);
+    await expect(connect(socketFor(active.accessToken, 'https://other.example.invalid'))).rejects.toThrow();
     await expect(connect(socketFor(otherTokens.refreshToken))).rejects.toThrow('Unauthorized');
     await expect(connect(socketFor())).rejects.toThrow('Unauthorized');
 
-    const owner = socketFor(customerTokens.accessToken);
+    const owner = socketFor(active.accessToken, allowedOrigin, await replica.getUrl());
     const outsider = socketFor(otherTokens.accessToken);
     await Promise.all([connect(owner), connect(outsider)]);
     await expect(joinOrder(owner)).resolves.toMatchObject({ joined: true });
@@ -326,5 +340,44 @@ describePostgres('Phase 13A production boundaries', () => {
     const received = new Promise((resolve) => owner.once(RealtimeEvent.ORDER_SEARCHING, resolve));
     app.get(RealtimeService).emitToOrder(orderId, RealtimeEvent.ORDER_SEARCHING, { orderId });
     await expect(received).resolves.toEqual({ orderId });
+    const direct = new Promise((resolve) => owner.once(RealtimeEvent.EXPERT_ASSIGNED, resolve));
+    app.get(RealtimeService).emitToUser(customer.id, RealtimeEvent.EXPERT_ASSIGNED, { orderId, amount: 51n });
+    await expect(direct).resolves.toEqual({ orderId, amount: '51' });
+  });
+
+  it('shares strict OTP request and verification IP budgets between replicas and route aliases', async () => {
+    const host = await replica.getUrl();
+    const segment = randomInt(1, 240);
+    const post = (target: string, path: string, ip: string) => fetch(target + '/api/v1/auth/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip }, body: '{}',
+    });
+    for (const [kind, limit] of [['request', 10], ['verify', 20]] as const) {
+      const ip = `198.51.100.${segment}`;
+      for (let used = 0; used < limit; used += 1) expect((await post(base, `otp/${kind}`, ip)).status).toBe(400);
+      const limited = await post(host, `${kind}-otp`, ip);
+      expect(limited.status).toBe(429);
+      expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+      expect((await post(host, `${kind}-otp`, `203.0.113.${segment}`)).status).toBe(400);
+    }
+  });
+
+  it('disconnects revoked sockets on other replicas and rejects a revoked session handshake', async () => {
+    const tokens = app.get(TokensService);
+    const first = await tokens.issueTokenPair(customer);
+    const second = await tokens.issueTokenPair(customer);
+    const host = await replica.getUrl();
+    const signedOut = socketFor(first.accessToken, allowedOrigin, host);
+    const other = socketFor(second.accessToken, allowedOrigin, host);
+    await Promise.all([connect(signedOut), connect(other)]);
+    const ended = new Promise((resolve) => signedOut.once('disconnect', resolve));
+    expect((await request('/auth/logout', first.accessToken, { refreshToken: first.refreshToken })).status).toBe(200);
+    await expect(ended).resolves.toBe('io server disconnect');
+    expect(other.connected).toBe(true);
+    await expect(connect(socketFor(first.accessToken, allowedOrigin, host))).rejects.toThrow('Unauthorized');
+
+    const allEnded = new Promise((resolve) => other.once('disconnect', resolve));
+    expect((await request('/auth/refresh', undefined, { refreshToken: first.refreshToken })).status).toBe(401);
+    await expect(allEnded).resolves.toBe('io server disconnect');
+    expect(await db.refreshSession.count({ where: { userId: customer.id, revokedAt: null } })).toBe(0);
   });
 });

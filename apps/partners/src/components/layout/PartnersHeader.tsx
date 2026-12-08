@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { NotificationCenter } from '@homental/ui/notifications';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { activePartnerTab, getPartnerRoleConfig } from '@/lib/role-registry';
 import { useAuthStore } from '@/store/auth.store';
@@ -13,6 +14,7 @@ import { FieldModeToggle } from './FieldModeToggle';
 export function PartnersHeader() {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const logout = useAuthStore((s) => s.logout);
   const [authOpen, setAuthOpen] = useState(false);
   useEffect(() => { useAuthStore.getState().setHasHydrated(); }, []);
@@ -40,6 +42,7 @@ export function PartnersHeader() {
           </nav>}
           <div className="flex items-center gap-1 sm:gap-2">
             {role && <ConnectionStatusPill />}
+            {user && accessToken && <NotificationCenter key={user.id} accessToken={accessToken} />}
             <FieldModeToggle />
             <button type="button" aria-label={user ? 'خروج از حساب' : 'ورود همکار'}
               onClick={user ? logout : () => setAuthOpen(true)} className="btn-ghost min-w-[var(--target)] rounded-full px-3">

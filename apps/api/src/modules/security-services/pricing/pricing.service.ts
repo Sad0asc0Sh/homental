@@ -100,7 +100,8 @@ export class PricingService {
       throw new BadRequestException('دست‌کم یک خدمت انتخاب کنید. هر خدمت فقط یک بار قابل انتخاب است.');
     }
     const city = await this.prisma.city.findFirst({
-      where: scope ? { id: scope.cityId, isActive: true } : { slug: input.citySlug ?? 'mashhad', isActive: true },
+      where: { isActive: true, ...(scope ? { id: scope.cityId } : { slug: input.citySlug }) },
+      orderBy: [{ launchOrder: 'asc' }, { slug: 'asc' }],
       select: { id: true, slug: true },
     });
     if (!city) throw new BadRequestException('قیمت‌گذاری در شهر انتخاب‌شده در دسترس نیست.');

@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsLatitude, IsLongitude, IsNumber, IsString, IsUUID, Length, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsLatitude, IsLongitude, IsNumber, IsString, IsUUID, Length, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 
 export class B2BSupplyItemDto {
   @IsUUID()
@@ -31,4 +31,12 @@ export class CreateB2BSupplyOrderDto {
   @ValidateNested({ each: true })
   @Type(() => B2BSupplyItemDto)
   items!: B2BSupplyItemDto[];
+}
+
+export class ConfirmSupplyDeliveryDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(1, 1000)
+  resolutionNoteFa?: string;
 }

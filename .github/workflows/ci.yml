@@ -61,7 +61,7 @@ jobs:
         env:
           TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          for suite in transactions b2b seller cases properties production; do
+          for suite in transactions b2b seller cases properties production pilot operations; do
             if [[ "$suite" != transactions ]]; then
               docker exec "$TEST_POSTGRES_CONTAINER" createdb -U homental_ci "homental_ci_$suite"
             fi
@@ -78,6 +78,8 @@ jobs:
           PHASE11C_CASES_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_cases
           PHASE12C_PROPERTIES_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_properties
           PHASE13A_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_production
+          PILOT_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_pilot
+          PILOT_OPERATIONS_TEST_DATABASE_URL: postgresql://homental_ci:homental-ci-disposable@127.0.0.1:5432/homental_ci_operations
         run: npm run test:api:integration
       - name: Install Chromium and WebKit
         timeout-minutes: 5

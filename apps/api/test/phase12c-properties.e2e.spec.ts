@@ -9,6 +9,7 @@ import { RolesGuard } from '@common/guards/roles.guard';
 import { BigIntSerializerInterceptor } from '@common/interceptors/bigint-serializer.interceptor';
 import type { AuthenticatedRequest, AuthenticatedUser } from '@common/types/authenticated-user';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { RealtimeService } from '@infra/realtime/realtime.service';
 import { NotificationsService } from '@modules/notifications/notifications.service';
 import { LocalDevMediaStorageProvider, MEDIA_STORAGE_PROVIDER } from '@modules/properties/media-storage.provider';
 import { PropertiesController } from '@modules/properties/properties.controller';
@@ -17,6 +18,7 @@ import { DispatchService } from '@modules/security-services/dispatch/dispatch.se
 import { OrdersController } from '@modules/security-services/orders/orders.controller';
 import { OrdersService } from '@modules/security-services/orders/orders.service';
 import { PricingService } from '@modules/security-services/pricing/pricing.service';
+import { WarrantyService } from '@modules/security-services/warranty/warranty.service';
 import { WalletEscrowService } from '@modules/wallet-escrow/wallet-escrow.service';
 
 const databaseUrl = process.env['PHASE12C_PROPERTIES_TEST_DATABASE_URL'];
@@ -175,6 +177,8 @@ describePostgres('Phase 12C — Customer Properties, Spatial Media & Role Access
         { provide: WalletEscrowService, useValue: {} },
         { provide: NotificationsService, useValue: { send: jest.fn() } },
         { provide: DispatchService, useValue: {} },
+        { provide: WarrantyService, useValue: {} },
+        { provide: RealtimeService, useValue: {} },
         EventEmitter2,
       ],
     })

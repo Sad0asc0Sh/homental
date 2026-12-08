@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppConfigModule } from '@config/app-config.module';
 import { PrismaModule } from '@infra/prisma/prisma.module';
@@ -15,6 +16,7 @@ import { PropertiesModule } from '@modules/properties/properties.module';
 import { SecurityServicesModule } from '@modules/security-services/security-services.module';
 import { UsersModule } from '@modules/users/users.module';
 import { WalletEscrowModule } from '@modules/wallet-escrow/wallet-escrow.module';
+import { HttpRateLimitGuard } from '@common/guards/http-rate-limit.guard';
 
 // Core modules first, verticals last. Core never imports verticals
 // (ARCHITECTURE.md Invariant 11).
@@ -37,5 +39,6 @@ import { WalletEscrowModule } from '@modules/wallet-escrow/wallet-escrow.module'
     SecurityServicesModule,
     PartnerSupplyModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: HttpRateLimitGuard }],
 })
 export class AppModule {}

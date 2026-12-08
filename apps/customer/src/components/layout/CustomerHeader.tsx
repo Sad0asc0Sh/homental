@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
+import { NotificationCenter } from '@homental/ui/notifications';
 import { CUSTOMER_TABS, isCustomerTabActive } from '@/lib/customer-navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { AccountButton } from './AccountButton';
@@ -11,6 +12,7 @@ import { AccountButton } from './AccountButton';
 export function CustomerHeader() {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   useEffect(() => { useAuthStore.getState().setHasHydrated(); }, []);
 
   if (pathname === '/offline') return null;
@@ -30,7 +32,10 @@ export function CustomerHeader() {
             </Link>
           ))}
         </nav>
-        {!home && <AccountButton />}
+        {!home && <div className="flex items-center gap-1">
+          {user && accessToken && <NotificationCenter key={user.id} accessToken={accessToken} />}
+          <AccountButton />
+        </div>}
       </div>
     </header>
   );

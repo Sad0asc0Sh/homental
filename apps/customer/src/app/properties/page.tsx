@@ -32,12 +32,9 @@ import {
 } from '@homental/shared';
 import { AuthModal } from '@/components/brief/AuthModal';
 import { useAuthStore } from '@/store/auth.store';
+import { getActiveCities } from '@/lib/active-cities';
+import { isMapPoint, LocationMap, MASHHAD_PRESETS } from '@/components/location/LocationMap';
 
-const MASHHAD_PRESETS = [
-  { nameFa: 'وکیل‌آباد', lat: 36.3105, lng: 59.5663 },
-  { nameFa: 'احمدآباد', lat: 36.2873, lng: 59.6123 },
-  { nameFa: 'سجاد', lat: 36.3018, lng: 59.5838 },
-];
 
 const PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_LABELS_FA) as PropertyType[];
 const ASSET_KINDS = Object.keys(PROPERTY_ASSET_KIND_LABELS_FA) as PropertyAssetKind[];
@@ -60,8 +57,8 @@ const EMPTY_FORM: PropertyFormState = {
   propertyType: 'RESIDENTIAL',
   cityId: '',
   address: '',
-  lat: '36.3105',
-  lng: '59.5663',
+  lat: '',
+  lng: '',
   areaM2: '',
   ceilingHeightCm: '',
   notes: '',
@@ -80,7 +77,7 @@ function formatBytesFa(raw: string): string {
 }
 
 function toNum(raw: string): number {
-  return Number(toLatinDigits(raw).trim().replace('٫', '.'));
+  return raw.trim() ? Number(toLatinDigits(raw).trim().replace('٫', '.')) : Number.NaN;
 }
 
 export default function PropertiesPage() {
@@ -103,6 +100,10 @@ function PropertiesView() {
   const [form, setForm] = useState<PropertyFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const selectedCity = cities.find((city) => city.id === form.cityId);
+  const formPoint = { lat: toNum(form.lat), lng: toNum(form.lng) };
+  const selectedPoint = isMapPoint(formPoint) ? formPoint : undefined;
+  const mapCenter = selectedPoint ?? (selectedCity ? { lat: selectedCity.centerLat, lng: selectedCity.centerLng } : undefined);
 
   const [mediaTargetId, setMediaTargetId] = useState<string | null>(null);
   const [mediaKind, setMediaKind] = useState<PropertyAssetKind>('PHOTO');
@@ -113,7 +114,7 @@ function PropertiesView() {
 
   const load = useCallback(() => {
     if (!accessToken || user?.role !== 'CUSTOMER') return;
-    Promise.all([api.properties(), api.cities()])
+    Promise.all([api.properties(), getActiveCities()])
       .then(([propRows, cityRows]) => {
         setProperties(propRows);
         setCities(cityRows);
@@ -136,7 +137,7 @@ function PropertiesView() {
   }
 
   const openCreate = () => {
-    const defaultCityId = cities.find((c) => c.slug === 'mashhad')?.id ?? cities[0]?.id ?? '';
+    const defaultCityId = cities[0]?.id ?? '';
     setForm({ ...EMPTY_FORM, cityId: defaultCityId });
     setFormError(null);
     setFormOpen(true);
@@ -179,7 +180,7 @@ function PropertiesView() {
     if (saving) return;
     const lat = toNum(form.lat);
     const lng = toNum(form.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if (!isMapPoint({ lat, lng })) {
       setFormError('مختصات جغرافیایی معتبر وارد کنید.');
       return;
     }
@@ -397,7 +398,7 @@ function PropertiesView() {
               شهر
               <select
                 value={form.cityId}
-                onChange={(e) => setForm({ ...form, cityId: e.target.value })}
+                onChange={(e) => setForm({ ...form, cityId: e.target.value, lat: '', lng: '' })}
                 className={FIELD_CLASS}
               >
                 <option value="">انتخاب شهر</option>
@@ -449,7 +450,7 @@ function PropertiesView() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-700">مختصات جغرافیایی:</span>
               <div className="flex flex-wrap gap-1.5">
-                {MASHHAD_PRESETS.map((preset) => (
+                {selectedCity?.slug === 'mashhad' && MASHHAD_PRESETS.map((preset) => (
                   <button
                     key={preset.nameFa}
                     type="button"
@@ -471,6 +472,8 @@ function PropertiesView() {
                 </button>
               </div>
             </div>
+            {mapCenter && isMapPoint(mapCenter) && <LocationMap key={form.cityId} label="نقشه موقعیت ملک" center={mapCenter} point={selectedPoint}
+              onSelect={({ lat, lng }) => setForm((current) => ({ ...current, lat: lat.toFixed(6), lng: lng.toFixed(6) }))} />}
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs font-bold">
                 عرض جغرافیایی

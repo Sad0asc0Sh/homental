@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import type { AuthenticatedUser } from '@common/types/authenticated-user';
 import { B2BSupplyService } from './b2b-supply.service';
-import { CreateB2BSupplyOrderDto } from './dto/b2b-supply.dto';
+import { ConfirmSupplyDeliveryDto, CreateB2BSupplyOrderDto } from './dto/b2b-supply.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('partner-supply')
@@ -43,8 +43,13 @@ export class B2BSupplyController {
   }
 
   @Post('fulfillments/:fulfillmentId/confirm-delivery')
-  @Roles('TECHNICIAN', 'SELLER')
-  confirmDelivery(@CurrentUser() actor: AuthenticatedUser, @Param('fulfillmentId', ParseUUIDPipe) id: string) {
-    return this.supply.confirmDelivery(actor, id);
+  @Roles('TECHNICIAN', 'SUPER_ADMIN', 'SELLER')
+  confirmDelivery(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('fulfillmentId', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmSupplyDeliveryDto,
+  ) {
+    if (actor.role === 'SELLER') return this.supply.confirmManagedDelivery(actor, id);
+    return this.supply.confirmDelivery(actor, id, dto?.resolutionNoteFa);
   }
 }

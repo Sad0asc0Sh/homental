@@ -22,6 +22,7 @@ export async function bootstrap(): Promise<INestApplication> {
   });
   const config = app.get(AppConfigService);
 
+  if (config.trustedProxies.length > 0) app.set('trust proxy', config.trustedProxies);
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: true });
   registerRequestValidation(app);
@@ -44,13 +45,15 @@ export async function bootstrap(): Promise<INestApplication> {
   // Public health probe stays unprefixed; everything else is /api/v1/*.
   app.setGlobalPrefix('api/v1', { exclude: ['health'] });
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Homental API')
-    .setDescription('سامانه هومنتال — خدمات امنیت و آرامش (فاز ۱: مشهد)')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  if (config.enableSwagger) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Homental API')
+      .setDescription('سامانه هومنتال — خدمات امنیت و آرامش (فاز ۱: مشهد)')
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  }
 
   app.enableShutdownHooks();
   return app;

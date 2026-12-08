@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { UserRole, ServiceKey } from '@prisma/client';
 import { Roles } from '@common/decorators/roles.decorator';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -14,6 +14,11 @@ import {
 @Controller('admin/catalog/services')
 export class AdminCatalogController {
   constructor(private readonly catalogService: CatalogService) {}
+
+  @Get()
+  list() {
+    return this.catalogService.listAdminServices();
+  }
 
   @Post()
   async create(@Body() dto: CreateServiceDefinitionDto) {

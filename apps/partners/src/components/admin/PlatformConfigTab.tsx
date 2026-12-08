@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Save, Sliders, Trash2 } from 'lucide-react';
+import { Button, Field, InlineAlert, SectionHeader } from '@homental/ui';
 import { api, ApiError, type PlatformConfigEntry } from '@homental/api-client';
 import { toLatinDigits, toPersianDigits } from '@homental/shared';
 
@@ -30,6 +31,7 @@ interface ConfigFormsState {
     platformCommissionRate: string;
     warrantyReserveRate: string;
   };
+  dispatchOperations: { baseFeeToman: string; cancellationVisitFeeToman: string; assignedTimeoutMinutes: string };
   dispatchOffer: {
     ttlSeconds: string;
     initialRadiusMeters: string;
@@ -60,6 +62,7 @@ function hydrateForms(entries: PlatformConfigEntry[]): ConfigFormsState {
   const tiers = ((byKey.get('pricing.bundleDiscount')?.['tiers'] as Array<Record<string, unknown>>) ?? []);
   const escrow = (byKey.get('escrow.split') ?? {}) as Record<string, unknown>;
   const dispatch = (byKey.get('dispatch.offer') ?? {}) as Record<string, unknown>;
+  const operations = byKey.get('dispatch.operations');
   const weights = ((dispatch['weights'] as Record<string, unknown>) ?? {});
 
   return {
@@ -90,6 +93,11 @@ function hydrateForms(entries: PlatformConfigEntry[]): ConfigFormsState {
     escrowSplit: {
       platformCommissionRate: String(escrow['platformCommissionRate'] ?? 0.15),
       warrantyReserveRate: String(escrow['warrantyReserveRate'] ?? 0.05),
+    },
+    dispatchOperations: {
+      baseFeeToman: String(operations?.baseFeeToman ?? '180000'),
+      cancellationVisitFeeToman: String(operations?.cancellationVisitFeeToman ?? ''),
+      assignedTimeoutMinutes: String(operations?.assignedTimeoutMinutes ?? 30),
     },
     dispatchOffer: {
       ttlSeconds: String(dispatch['ttlSeconds'] ?? 30),
@@ -591,6 +599,28 @@ export function PlatformConfigTab() {
           {savingKey === 'dispatch.offer' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           ذخیره تنظیمات اعزام
         </button>
+      </section>
+      <section className="card space-y-3" aria-labelledby="dispatch-operations">
+        <SectionHeader id="dispatch-operations">هزینه مراجعه و مهلت حرکت</SectionHeader>
+        <form className="space-y-3" onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          const amount = (name: string) => toLatinDigits(String(values.get(name) ?? '')).trim();
+          void saveConfig('dispatch.operations', {
+            baseFeeToman: amount('baseFeeToman'),
+            cancellationVisitFeeToman: amount('cancellationVisitFeeToman') || undefined,
+            assignedTimeoutMinutes: n(amount('assignedTimeoutMinutes')),
+          });
+        }}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="هزینه پایه اعزام (تومان)"><input name="baseFeeToman" className="form-field" dir="ltr" inputMode="numeric" defaultValue={forms.dispatchOperations.baseFeeToman} required /></Field>
+            <Field label="هزینه لغو پس از اعزام (تومان)"><input name="cancellationVisitFeeToman" className="form-field" dir="ltr" inputMode="numeric" placeholder="هزینه پایه اعزام" defaultValue={forms.dispatchOperations.cancellationVisitFeeToman} /></Field>
+            <Field label="مهلت آغاز حرکت (دقیقه)"><input name="assignedTimeoutMinutes" className="form-field" dir="ltr" type="number" min={1} max={1440} defaultValue={forms.dispatchOperations.assignedTimeoutMinutes} required /></Field>
+          </div>
+          {cardStatus['dispatch.operations']?.err && <InlineAlert>{cardStatus['dispatch.operations'].err}</InlineAlert>}
+          {cardStatus['dispatch.operations']?.ok && <p role="status" className="text-small text-success">{cardStatus['dispatch.operations'].ok}</p>}
+          <Button loading={savingKey === 'dispatch.operations'} type="submit">ذخیره هزینه و مهلت اعزام</Button>
+        </form>
       </section>
     </div>
   );

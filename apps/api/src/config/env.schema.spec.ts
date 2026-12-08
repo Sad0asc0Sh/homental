@@ -1,4 +1,4 @@
-import { loadEnv } from './env.schema';
+import { loadBootstrapEnv, loadEnv, localProvidersEnabled, shouldRunPilotSeed } from './env.schema';
 
 const validEnv = {
   DATABASE_URL: 'postgresql://homental:homental_dev@localhost:5432/homental',
@@ -20,6 +20,9 @@ describe('loadEnv', () => {
     const env = loadEnv(validEnv);
     expect(env.PORT).toBe(3000);
     expect(env.NODE_ENV).toBe('development');
+    expect(env.APP_ENV).toBe('development');
+    expect(env.ALLOW_STAGING_PROVIDERS).toBe(false);
+    expect(env.ENABLE_SWAGGER).toBe(true);
     expect(env.CORS_ORIGINS).toBe('http://localhost:3001,http://localhost:3002');
     expect(env.JWT_ACCESS_TTL).toBe('15m');
     expect(env.JWT_REFRESH_TTL).toBe('30d');
@@ -75,7 +78,46 @@ describe('loadEnv', () => {
   });
 
   it('accepts explicit production credentials, distinct signing keys, and HTTPS origins', () => {
-    expect(loadEnv(productionEnv).NODE_ENV).toBe('production');
+    expect(loadEnv(productionEnv)).toMatchObject({ APP_ENV: 'production', ENABLE_SWAGGER: false });
+    expect(loadEnv({ ...productionEnv, ENABLE_SWAGGER: 'true' }).ENABLE_SWAGGER).toBe(true);
+  });
+
+  it.each(['ALLOW_STAGING_PROVIDERS', 'OTP_DEV_ECHO'])('rejects production %s regardless of NODE_ENV', (key) => {
+    expect(() => loadEnv({ ...productionEnv, NODE_ENV: 'development', APP_ENV: 'production', [key]: 'true' }))
+      .toThrow(new RegExp(key));
+  });
+
+  it('requires a separate staging opt-in for local providers on the production runtime', () => {
+    const staging = { ...productionEnv, APP_ENV: 'staging' };
+    expect(loadEnv(staging)).toMatchObject({ APP_ENV: 'staging', ENABLE_SWAGGER: true });
+    expect(localProvidersEnabled(loadEnv(staging))).toBe(false);
+    expect(() => loadEnv({ ...staging, OTP_DEV_ECHO: 'true' })).toThrow(/OTP_DEV_ECHO/);
+    const optedIn = loadEnv({ ...staging, ALLOW_STAGING_PROVIDERS: '1', OTP_DEV_ECHO: 'true', ENABLE_SWAGGER: 'false' });
+    expect(localProvidersEnabled(optedIn)).toBe(true);
+    expect(optedIn).toMatchObject({ OTP_DEV_ECHO: true, ENABLE_SWAGGER: false });
+  });
+
+  it('rejects invalid modes, boolean values and bootstrap phones', () => {
+    expect(loadEnv({ ...validEnv, NODE_ENV: 'test' }).APP_ENV).toBe('development');
+    expect(() => loadEnv({ ...validEnv, APP_ENV: 'test' })).toThrow(/APP_ENV/);
+    expect(() => loadEnv({ ...validEnv, ALLOW_STAGING_PROVIDERS: 'yes' })).toThrow(/ALLOW_STAGING_PROVIDERS/);
+    expect(() => loadBootstrapEnv({ ...validEnv, BOOTSTRAP_SUPER_ADMIN_PHONE: 'invalid' })).toThrow(/BOOTSTRAP_SUPER_ADMIN_PHONE/);
+  });
+
+  it('blocks direct production seeding and requires explicit consent for staging', () => {
+    expect(() => shouldRunPilotSeed({ APP_ENV: 'production', ALLOW_STAGING_SEED: 'true' })).toThrow(/forbidden/);
+    expect(() => shouldRunPilotSeed({ APP_ENV: 'staging' })).toThrow(/ALLOW_STAGING_SEED/);
+    expect(shouldRunPilotSeed({ APP_ENV: 'staging', NODE_ENV: 'production', ALLOW_STAGING_SEED: 'true' })).toBe(true);
+    expect(shouldRunPilotSeed({ NODE_ENV: 'test' })).toBe(true);
+    expect(shouldRunPilotSeed({ APP_ENV: 'production', ALLOW_STAGING_SEED: 'true' }, true)).toBe(false);
+    expect(shouldRunPilotSeed({ APP_ENV: 'staging' }, true)).toBe(false);
+    expect(shouldRunPilotSeed({ APP_ENV: 'staging', ALLOW_STAGING_SEED: 'true' }, true)).toBe(true);
+  });
+
+  it('accepts explicit reverse proxy networks and rejects a trust-all value', () => {
+    expect(loadEnv({ ...validEnv, TRUST_PROXY: '127.0.0.1, fd42::/64' }).TRUST_PROXY).toEqual(['127.0.0.1', 'fd42::/64']);
+    expect(() => loadEnv({ ...validEnv, TRUST_PROXY: '0.0.0.0/0' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadEnv({ ...validEnv, TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
   });
 
   it.each([

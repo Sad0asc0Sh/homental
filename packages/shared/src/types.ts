@@ -157,6 +157,8 @@ export interface CityDto {
   id: string;
   slug: string;
   nameFa: string;
+  centerLat: number;
+  centerLng: number;
 }
 
 export interface OrderResult {

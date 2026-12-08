@@ -6,7 +6,7 @@ export async function updateManagedFulfillmentStatus(
   prisma: PrismaService, actor: AuthenticatedUser, fulfillmentId: string, target: 'DISPATCHED' | 'DELIVERED',
 ) {
   if (actor.role !== 'SELLER') throw new ForbiddenException();
-  const scope = { id: fulfillmentId, seller: { userId: actor.id }, orderId: { not: null } };
+  const scope = { id: fulfillmentId, seller: { userId: actor.id }, orderId: { not: null }, b2bSupplyOrderId: null };
   const shipment = await prisma.supplyFulfillment.findFirst({ where: scope, select: { orderId: true } });
   if (!shipment?.orderId) throw new NotFoundException('مرسوله یافت نشد.');
 

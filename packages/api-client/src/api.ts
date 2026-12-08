@@ -9,6 +9,7 @@ import type {
   CreatePropertyInput,
   CustomerPropertyView,
   EvaluateResponse,
+  LocationType,
   ManagedInvoice,
   OrderPropertySummary,
   OrderResult,
@@ -17,6 +18,7 @@ import type {
   PricingResult,
   PropertyMediaAssetView,
   ServiceKey,
+  SecurityPillar,
   SupplyMode,
   UpdatePropertyInput,
   UrgencyLevel,
@@ -190,9 +192,17 @@ export interface AdvisorEvaluatePayload {
   servicesConfig?: Record<string, Record<string, unknown>>;
   includePricing?: boolean;
   citySlug?: string;
+  lat?: number;
+  lng?: number;
   urgency?: UrgencyLevel;
   supplyMode?: SupplyMode;
   sliderBps?: number;
+}
+
+function pageQuery(params: { page?: number; limit?: number; status?: string } = {}) {
+  const query = new URLSearchParams({ page: String(params.page ?? 1), limit: String(params.limit ?? 20) });
+  if (params.status) query.set('status', params.status);
+  return query.toString();
 }
 
 export const api = {
@@ -265,14 +275,21 @@ export const api = {
       body: JSON.stringify({ propertyId }),
     }),
 
-  orders: <Row extends OrderHeader = OrderRow>(params?: { page?: number; limit?: number }) => {
+  orders: <Row extends OrderHeader = OrderRow>(params?: { page?: number; limit?: number; state?: string }) => {
     const query = new URLSearchParams();
     if (params?.page) query.set('page', String(params.page));
     if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.state) query.set('state', params.state);
     const qs = query.toString();
     return request<OrdersPage<Row>>(`/orders${qs ? `?${qs}` : ''}`);
   },
   order: (id: string) => request<OrderDetail>(`/orders/${id}`),
+  openDispute: (id: string, reasonFa: string) => request<{ orderId: string; state: string }>(`/orders/${id}/dispute`, {
+    method: 'POST', body: JSON.stringify({ reasonFa }),
+  }),
+  resolveDispute: (id: string, payload: ResolveOrderDisputeInput) => request<{ orderId: string; state: string; refunded?: string }>(`/orders/${id}/resolve-dispute`, {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
   submitOrder: (id: string, sliderBps?: number) =>
     request<{ orderId: string; state: string }>(`/orders/${id}/submit`, {
       method: 'POST',
@@ -370,6 +387,13 @@ export const api = {
 
   walletMe: (page = 1, limit = 20) =>
     request<WalletMe>(`/wallet/me?page=${page}&limit=${limit}`),
+
+  withdrawals: (page = 1) => request<Page<WithdrawalRequest>>(`/wallet/withdrawals/me?${pageQuery({ page })}`),
+  requestWithdrawal: (payload: { amount: string; iban: string; accountHolderName: string; idempotencyKey: string }) =>
+    request<WithdrawalRequest>('/wallet/withdrawals', { method: 'POST', body: JSON.stringify(payload) }),
+
+  notifications: (page = 1) => request<NotificationInbox>(`/notifications?${pageQuery({ page })}`),
+  markNotificationRead: (id: string) => request<{ read: true }>(`/notifications/${id}/read`, { method: 'PATCH' }),
 
   walletTopup: (amount: number | string, idempotencyKey: string) =>
     request<Record<string, unknown>>('/wallet/topup', {
@@ -558,6 +582,26 @@ export const api = {
 
   adminFinanceSummary: () => request<AdminFinanceSummary>('/admin/finance/summary'),
 
+  adminWithdrawals: (params?: { page?: number; status?: WithdrawalStatus }) =>
+    request<Page<AdminWithdrawalRequest>>(`/admin/finance/withdrawals?${pageQuery(params)}`),
+  reviewWithdrawal: (id: string, payload: { status: Exclude<WithdrawalStatus, 'PENDING'>; referenceCode?: string; reviewNoteFa?: string }) =>
+    request<WithdrawalRequest>(`/admin/finance/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  disburseReserve: (payload: { type: 'WARRANTY_CLAIM' | 'LOGISTICS'; targetId: string; amount: string; noteFa: string }) =>
+    request<{ id: string; amount: string }>('/admin/finance/reserve-disburse', { method: 'POST', body: JSON.stringify(payload) }),
+
+  adminSellers: (params?: { page?: number; status?: AdminSeller['status'] }) =>
+    request<Page<AdminSeller>>(`/admin/sellers?${pageQuery(params)}`),
+  createSeller: (payload: { phone: string; branchId: string; shopNameFa: string; addressFa: string; lat: number; lng: number }) =>
+    request<AdminSeller>('/admin/sellers', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSellerStatus: (id: string, status: 'APPROVED' | 'SUSPENDED') =>
+    request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+
+  adminCatalogServices: () => request<AdminCatalogService[]>('/admin/catalog/services'),
+  createCatalogService: (payload: CatalogServiceInput & { key: ServiceKey }) =>
+    request<AdminCatalogService>('/admin/catalog/services', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCatalogService: (key: ServiceKey, payload: Partial<CatalogServiceInput> & { isActive?: boolean }) =>
+    request<AdminCatalogService>(`/admin/catalog/services/${key}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
   adminCities: () => request<AdminCity[]>('/admin/cities'),
 
   createCity: (payload: {
@@ -717,6 +761,7 @@ export interface BranchOrderRow extends OrderRow {
 }
 
 export interface TechnicianOrderRow extends OrderHeader {
+  handoverStatus?: 'OTP_PENDING' | 'PENDING' | 'COMPLETED';
   address: { titleFa: string; fullAddressFa: string } | null;
   tasks: Array<{
     orderItemId: string;
@@ -776,6 +821,7 @@ export interface DispatchOfferView {
 }
 
 export interface OrderDetail extends OrderRow {
+  cancellationVisitFee?: string;
   stateTransitions?: Array<{
     id: string;
     fromState: string | null;
@@ -784,6 +830,75 @@ export interface OrderDetail extends OrderRow {
     createdAt: string;
   }>;
   review?: { id: string; rating: number; commentFa: string | null } | null;
+}
+
+export type ResolveOrderDisputeInput = { resolutionNoteFa: string } & (
+  { outcome: 'CANCELLED'; technicianPayout?: string } |
+  { outcome: 'COMPLETED_WARRANTY_ACTIVE'; handoverOtp: string }
+);
+
+export interface Page<T> { items: T[]; total: number; page: number; limit: number }
+
+export interface NotificationItem {
+  id: string;
+  titleFa: string;
+  bodyFa: string;
+  type: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationInbox extends Page<NotificationItem> { unreadCount: number }
+
+export type WithdrawalStatus = 'PENDING' | 'APPROVED' | 'PAID' | 'REJECTED';
+
+export interface WithdrawalRequest {
+  id: string;
+  amount: string;
+  iban: string;
+  accountHolderName: string;
+  status: WithdrawalStatus;
+  reviewNoteFa: string | null;
+  referenceCode: string | null;
+  createdAt: string;
+}
+
+export interface AdminWithdrawalRequest extends WithdrawalRequest {
+  user: { phone: string; firstName: string | null; lastName: string | null; role: string };
+}
+
+export interface AdminSeller {
+  id: string;
+  shopNameFa: string;
+  addressFa: string;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'SUSPENDED';
+  user: { phone: string; status: string };
+  branch: { nameFa: string };
+  city: { nameFa: string };
+}
+
+export interface CatalogServiceInput {
+  pillar: SecurityPillar;
+  titleFa: string;
+  subtitleFa?: string;
+  descriptionFa?: string;
+  iconKey?: string;
+  supportedLocationTypes: LocationType[];
+  displayOrder?: number;
+  warrantyMonths?: number;
+  typicalDurationMinutes?: number;
+  baseReadinessScore?: number;
+  uiSchema: Record<string, unknown>;
+  pricingSchema: Record<string, unknown>;
+}
+
+export interface AdminCatalogService extends Omit<CatalogServiceInput, 'subtitleFa' | 'descriptionFa' | 'iconKey'> {
+  key: ServiceKey;
+  isActive: boolean;
+  version: number;
+  subtitleFa: string | null;
+  descriptionFa: string | null;
+  iconKey: string | null;
 }
 
 export interface WalletMe {

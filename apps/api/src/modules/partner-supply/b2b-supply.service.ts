@@ -191,28 +191,32 @@ export class B2BSupplyService {
     });
   }
 
-  async confirmDelivery(actor: AuthenticatedUser, fulfillmentId: string) {
-    if (actor.role !== 'TECHNICIAN' && actor.role !== 'SELLER') throw new ForbiddenException();
-    const target = await this.prisma.supplyFulfillment.findUnique({ where: { id: fulfillmentId }, select: { b2bSupplyOrderId: true } });
-    if (!target) throw new NotFoundException('محموله یافت نشد.');
-    if (!target.b2bSupplyOrderId) return confirmManagedFulfillment(this.prisma, actor, fulfillmentId);
+  confirmManagedDelivery(actor: AuthenticatedUser, fulfillmentId: string) {
+    return confirmManagedFulfillment(this.prisma, actor, fulfillmentId);
+  }
+
+  async confirmDelivery(actor: AuthenticatedUser, fulfillmentId: string, resolutionNoteFa?: string) {
+    if (actor.role !== 'TECHNICIAN' && actor.role !== 'SUPER_ADMIN') throw new ForbiddenException();
+    const resolution = resolutionNoteFa?.trim();
+    if (actor.role === 'SUPER_ADMIN' && (!resolution || resolution.length > 1000)) {
+      throw new BadRequestException('ثبت توضیح حل اختلاف برای تأیید تحویل الزامی است.');
+    }
     return this.prisma.$transaction(async (db) => {
       const { order, shipment } = await this.lockShipment(db, actor, fulfillmentId);
       if (shipment.status === 'DELIVERED') return { fulfillmentId, status: shipment.status, orderStatus: order.status };
-      if ((shipment.status !== 'RESERVED' && shipment.status !== 'DISPATCHED') ||
-          (order.status !== 'FUNDED_RESERVED' && order.status !== 'DISPATCHED')) {
+      if (shipment.status !== 'DISPATCHED' || order.status !== 'DISPATCHED') {
         throw new ConflictException('تحویل این محموله قابل ثبت نیست.');
       }
       const lines = parseB2BLines(order.linesJson);
       const shippedLines = lines.filter((line) => line.sellerId === shipment.sellerId);
       if (!shippedLines.length) throw new InternalServerErrorException('اقلام محموله تأمین یافت نشد.');
       await this.releaseStock(db, shippedLines, true);
-      await db.supplyFulfillment.update({ where: { id: fulfillmentId }, data: { status: 'DELIVERED' } });
+      await db.supplyFulfillment.update({ where: { id: fulfillmentId }, data: {
+        status: 'DELIVERED', deliveryConfirmedByUserId: actor.id, deliveredAt: new Date(),
+        ...(actor.role === 'SUPER_ADMIN' ? { notesFa: resolution } : {}),
+      } });
       const allDelivered = order.fulfillments.every((leg) => leg.id === fulfillmentId || leg.status === 'DELIVERED');
       if (!allDelivered) {
-        if (order.status === 'FUNDED_RESERVED') {
-          await db.b2BSupplyOrder.update({ where: { id: order.id }, data: { status: 'DISPATCHED' } });
-        }
         return { fulfillmentId, status: 'DELIVERED' as const, orderStatus: 'DISPATCHED' as const };
       }
       await this.wallet.settlePartnerSupply({
@@ -228,12 +232,14 @@ export class B2BSupplyService {
   }
 
   private async lockShipment(db: Db, actor: AuthenticatedUser, fulfillmentId: string) {
-    const scope = actor.role === 'SELLER' ? { seller: { userId: actor.id } } : { b2bSupplyOrder: { technicianUserId: actor.id } };
+    const scope: Prisma.SupplyFulfillmentWhereInput = actor.role === 'SELLER'
+      ? { seller: { userId: actor.id } }
+      : { b2bSupplyOrder: this.orderScope(actor) };
     const parent = await db.supplyFulfillment.findFirst({ where: { id: fulfillmentId, ...scope }, select: { b2bSupplyOrderId: true } });
     if (!parent?.b2bSupplyOrderId) throw new NotFoundException('محموله یافت نشد.');
-    const order = await this.lockOrder(db, parent.b2bSupplyOrderId);
+    const order = await this.lockOrder(db, parent.b2bSupplyOrderId, actor.role === 'TECHNICIAN' ? actor.id : undefined);
     const shipment = order.fulfillments.find((leg) => leg.id === fulfillmentId);
-    if (!shipment || (actor.role === 'SELLER' ? shipment.seller.userId !== actor.id : order.technicianUserId !== actor.id)) {
+    if (!shipment || (actor.role === 'SELLER' && shipment.seller.userId !== actor.id)) {
       throw new NotFoundException('محموله یافت نشد.');
     }
     return { order, shipment };

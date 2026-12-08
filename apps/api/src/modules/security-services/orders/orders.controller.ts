@@ -13,6 +13,8 @@ import {
   CreateOrderDto,
   ListOrdersDto,
   InspectionScopeDto,
+  OpenDisputeDto,
+  ResolveDisputeDto,
   SubmitOrderDto,
   UpdateOrderPropertyDto,
 } from './dto/orders.dto';
@@ -135,5 +137,17 @@ export class OrdersController {
     @Body() dto: CancelOrderDto,
   ) {
     return this.ordersService.cancel(actor, id, dto);
+  }
+
+  @Roles(UserRole.CUSTOMER, UserRole.TECHNICIAN, UserRole.BRANCH_ADMIN, UserRole.SUPER_ADMIN)
+  @Post(':id/dispute')
+  openDispute(@CurrentUser() actor: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: OpenDisputeDto) {
+    return this.ordersService.openDispute(actor, id, dto);
+  }
+
+  @Roles(UserRole.BRANCH_ADMIN, UserRole.SUPER_ADMIN)
+  @Post(':id/resolve-dispute')
+  resolveDispute(@CurrentUser() actor: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveDisputeDto) {
+    return this.ordersService.resolveDispute(actor, id, dto);
   }
 }

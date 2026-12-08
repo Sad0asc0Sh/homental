@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
+import { HttpRateLimit } from '@common/guards/http-rate-limit.guard';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { normalizeIranPhone } from '@common/utils/phone.util';
 import type { AuthenticatedUser } from '@common/types/authenticated-user';
@@ -23,14 +24,16 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Post('otp/request')
+  @Post(['otp/request', 'request-otp'])
+  @HttpRateLimit('request-otp', 10)
   @HttpCode(HttpStatus.OK)
   async requestOtp(@Body() dto: RequestOtpDto) {
     return this.authService.requestOtp(normalizeIranPhone(dto.phone));
   }
 
   @Public()
-  @Post('otp/verify')
+  @Post(['otp/verify', 'verify-otp'])
+  @HttpRateLimit('verify-otp', 20)
   @HttpCode(HttpStatus.OK)
   async verifyOtp(
     @Body() dto: VerifyOtpDto,

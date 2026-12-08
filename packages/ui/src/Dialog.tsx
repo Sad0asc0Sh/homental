@@ -9,7 +9,7 @@ interface DialogProps {
   role?: 'dialog' | 'alertdialog';
   onClose: () => void;
   children: ReactNode;
-  size?: 'compact' | 'regular' | 'sheet';
+  size?: 'compact' | 'regular' | 'sheet' | 'drawer';
   initialFocus?: RefObject<HTMLElement | null>;
   dismissible?: boolean;
 }

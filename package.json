@@ -48,6 +48,7 @@
     "prisma:migrate": "npm run prisma:migrate --workspace=apps/api",
     "prisma:deploy": "npm run prisma:deploy --workspace=apps/api",
     "prisma:seed": "npm run prisma:seed --workspace=apps/api",
+    "prisma:bootstrap": "npm run prisma:bootstrap --workspace=apps/api",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down"
   }

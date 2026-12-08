@@ -11,7 +11,7 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "lint": "eslint \"src/**/*.ts\" \"prisma/seed.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"prisma/*.ts\"",
     "test": "jest",
     "test:unit": "jest --runInBand --testPathIgnorePatterns=e2e.spec.ts",
     "test:integration": "node scripts/require-integration-env.cjs && jest --runInBand --testMatch=\"**/*.e2e.spec.ts\"",
@@ -20,7 +20,8 @@
     "prisma:generate": "node scripts/with-root-env.cjs prisma generate",
     "prisma:migrate": "node scripts/with-root-env.cjs prisma migrate dev",
     "prisma:deploy": "node scripts/with-root-env.cjs prisma migrate deploy",
-    "prisma:seed": "node scripts/with-root-env.cjs prisma db seed"
+    "prisma:seed": "node scripts/with-root-env.cjs prisma db seed",
+    "prisma:bootstrap": "node scripts/with-root-env.cjs ts-node prisma/bootstrap-prod.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

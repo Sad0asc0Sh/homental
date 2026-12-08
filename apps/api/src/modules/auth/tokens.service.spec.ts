@@ -4,6 +4,7 @@ import type { User } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import type { AppConfigService } from '@config/app-config.service';
 import type { PrismaService } from '@infra/prisma/prisma.service';
+import type { RealtimeService } from '@infra/realtime/realtime.service';
 import { TokensService } from './tokens.service';
 
 const ACCESS_SECRET = 'unit-access-secret-0123456789abcdef';
@@ -32,6 +33,7 @@ function buildService() {
     create: jest.fn().mockResolvedValue({}),
     findUnique: jest.fn(),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    updateManyAndReturn: jest.fn().mockResolvedValue([{ id: 'session-id' }]),
   };
   const prisma = {
     refreshSession,
@@ -43,10 +45,12 @@ function buildService() {
     jwtAccessTtl: '15m',
     jwtRefreshTtl: '30d',
   } as unknown as AppConfigService;
+  const disconnectUser = jest.fn().mockResolvedValue(undefined);
   return {
-    service: new TokensService(jwtService, prisma, config),
+    service: new TokensService(jwtService, prisma, config, { disconnectUser } as unknown as RealtimeService),
     jwtService,
     prisma,
+    disconnectUser,
   };
 }
 
@@ -64,6 +68,7 @@ describe('TokensService — issueTokenPair', () => {
     });
     expect(refresh['sub']).toBe('u1');
     expect(refresh['type']).toBe('refresh');
+    expect(access['sid']).toBe(refresh['jti']);
 
     const createArgs = (prisma.refreshSession.create as jest.Mock).mock.calls[0][0] as {
       data: { tokenHash: string; deviceInfo?: string; ip?: string };
@@ -111,7 +116,7 @@ describe('TokensService — strict rotation (Part B #3)', () => {
   });
 
   it('REUSE DETECTION: replaying a revoked session revokes ALL sessions and returns 401', async () => {
-    const { service, prisma, jwtService } = buildService();
+    const { service, prisma, jwtService, disconnectUser } = buildService();
     const stolenToken = await jwtService.signAsync(
       { sub: 'u1', type: 'refresh' },
       { secret: REFRESH_SECRET, jwtid: 's1', expiresIn: '30d' },
@@ -130,6 +135,7 @@ describe('TokensService — strict rotation (Part B #3)', () => {
       where: { userId: 'u1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(disconnectUser).toHaveBeenCalledWith('u1');
   });
 
   it('rejects a token whose hash does not match the session (forged/foreign token)', async () => {
@@ -188,18 +194,21 @@ describe('TokensService — strict rotation (Part B #3)', () => {
 
 describe('TokensService — logout helpers', () => {
   it('revokeByToken revokes the matching active session of the caller', async () => {
-    const { service, prisma } = buildService();
+    const { service, prisma, disconnectUser } = buildService();
     const result = await service.revokeByToken('u1', 'any-token');
     expect(result).toBe(true);
-    expect(prisma.refreshSession.updateMany).toHaveBeenCalledWith({
+    expect(prisma.refreshSession.updateManyAndReturn).toHaveBeenCalledWith({
       where: { tokenHash: sha256('any-token'), userId: 'u1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
+      select: { id: true },
     });
+    expect(disconnectUser).toHaveBeenCalledWith('u1', 'session-id');
   });
 
   it('revokeByToken returns false when no active session matches', async () => {
-    const { service, prisma } = buildService();
-    (prisma.refreshSession.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    const { service, prisma, disconnectUser } = buildService();
+    (prisma.refreshSession.updateManyAndReturn as jest.Mock).mockResolvedValue([]);
     expect(await service.revokeByToken('u1', 'any-token')).toBe(false);
+    expect(disconnectUser).not.toHaveBeenCalled();
   });
 });

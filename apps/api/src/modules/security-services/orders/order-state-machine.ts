@@ -2,9 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { OrderState } from '@prisma/client';
 
 /**
- * Strict 12-state order machine (ARCHITECTURE.md Invariant 8).
- * `IN_PROGRESS` cannot be cancelled — installation work has started;
- * `HANDOVER_OTP_PENDING` must complete the full handover gate.
+ * State changes are explicitly allowed and audited (Invariant 8).
  */
 export const ALLOWED_TRANSITIONS: Record<OrderState, OrderState[]> = {
   DRAFT: ['ESTIMATED', 'CANCELLED'],
@@ -12,11 +10,12 @@ export const ALLOWED_TRANSITIONS: Record<OrderState, OrderState[]> = {
   SEARCHING_EXPERT: ['EXPERT_ASSIGNED', 'BRANCH_QUEUE', 'CANCELLED'],
   BRANCH_QUEUE: ['EXPERT_ASSIGNED', 'CANCELLED'],
   EXPERT_ASSIGNED: ['ON_THE_WAY', 'BRANCH_QUEUE', 'CANCELLED'],
-  ON_THE_WAY: ['INSPECTING', 'CANCELLED'],
+  ON_THE_WAY: ['INSPECTING', 'BRANCH_QUEUE', 'CANCELLED'],
   INSPECTING: ['QUOTE_APPROVED', 'CANCELLED'],
   QUOTE_APPROVED: ['IN_PROGRESS', 'CANCELLED'],
-  IN_PROGRESS: ['HANDOVER_OTP_PENDING'],
-  HANDOVER_OTP_PENDING: ['COMPLETED_WARRANTY_ACTIVE'],
+  IN_PROGRESS: ['HANDOVER_OTP_PENDING', 'DISPUTED'],
+  HANDOVER_OTP_PENDING: ['COMPLETED_WARRANTY_ACTIVE', 'DISPUTED'],
+  DISPUTED: ['COMPLETED_WARRANTY_ACTIVE', 'CANCELLED'],
   COMPLETED_WARRANTY_ACTIVE: [],
   CANCELLED: [],
 };
@@ -31,6 +30,7 @@ const STATE_FA: Record<OrderState, string> = {
   QUOTE_APPROVED: 'پیش‌فاکتور تأیید شد',
   IN_PROGRESS: 'در حال اجرا',
   HANDOVER_OTP_PENDING: 'در انتظار تحویل و کد تأیید',
+  DISPUTED: 'در حال رسیدگی به اختلاف',
   COMPLETED_WARRANTY_ACTIVE: 'تکمیل‌شده با گارانتی فعال',
   CANCELLED: 'لغو‌شده',
   BRANCH_QUEUE: 'در صف شعبه',

@@ -20,13 +20,18 @@ const LEGAL_TRANSITIONS: Array<[OrderState, OrderState]> = [
   ['EXPERT_ASSIGNED', 'BRANCH_QUEUE'],
   ['EXPERT_ASSIGNED', 'CANCELLED'],
   ['ON_THE_WAY', 'INSPECTING'],
+  ['ON_THE_WAY', 'BRANCH_QUEUE'],
   ['ON_THE_WAY', 'CANCELLED'],
   ['INSPECTING', 'QUOTE_APPROVED'],
   ['INSPECTING', 'CANCELLED'],
   ['QUOTE_APPROVED', 'IN_PROGRESS'],
   ['QUOTE_APPROVED', 'CANCELLED'],
   ['IN_PROGRESS', 'HANDOVER_OTP_PENDING'],
+  ['IN_PROGRESS', 'DISPUTED'],
   ['HANDOVER_OTP_PENDING', 'COMPLETED_WARRANTY_ACTIVE'],
+  ['HANDOVER_OTP_PENDING', 'DISPUTED'],
+  ['DISPUTED', 'COMPLETED_WARRANTY_ACTIVE'],
+  ['DISPUTED', 'CANCELLED'],
 ];
 
 const ILLEGAL_TRANSITIONS: Array<[OrderState, OrderState]> = [
@@ -44,9 +49,10 @@ const ILLEGAL_TRANSITIONS: Array<[OrderState, OrderState]> = [
   ['CANCELLED', 'ESTIMATED'],
   ['CANCELLED', 'IN_PROGRESS'],
   ['QUOTE_APPROVED', 'ON_THE_WAY'],
+  ['DISPUTED', 'IN_PROGRESS'],
 ];
 
-describe('OrderStateMachine — strict 12-state map (Invariant 8)', () => {
+describe('OrderStateMachine — explicit state map (Invariant 8)', () => {
   it.each(LEGAL_TRANSITIONS)('allows %s → %s', (from, to) => {
     expect(isLegalTransition(from, to)).toBe(true);
     expect(() => assertValidTransition(from, to)).not.toThrow();
@@ -68,7 +74,7 @@ describe('OrderStateMachine — strict 12-state map (Invariant 8)', () => {
     expect(ALLOWED_TRANSITIONS['CANCELLED']).toEqual([]);
   });
 
-  it('covers exactly the 12 OrderState values', () => {
+  it('covers every OrderState value', () => {
     expect(Object.keys(ALLOWED_TRANSITIONS).sort()).toEqual(
       Object.values(OrderState).sort(),
     );

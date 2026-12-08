@@ -12,6 +12,7 @@ import { OrderState } from '@prisma/client';
 import type { AuthenticatedUser } from '@common/types/authenticated-user';
 import { NotificationsService } from '@modules/notifications/notifications.service';
 import { PrismaService } from '@infra/prisma/prisma.service';
+import { DISPATCH_OPERATIONS_KEY, dispatchOperationsPolicy } from '@modules/admin-config/dispatch-operations-policy';
 import { RedisService } from '@infra/redis/redis.service';
 import { RealtimeEvent, RealtimeService } from '@infra/realtime/realtime.service';
 import { scoreCandidate } from './candidate-scorer';
@@ -46,6 +47,7 @@ export const OFFER_TTL_MS = 15_000; // per-order Redis lock TTL (Invariant 5)
 const BRANCH_INVITE_TTL_MS = 5 * 60 * 1000;
 const ACTIVE_TECHNICIAN_STATES: OrderState[] = [
   'EXPERT_ASSIGNED', 'ON_THE_WAY', 'INSPECTING', 'QUOTE_APPROVED', 'IN_PROGRESS', 'HANDOVER_OTP_PENDING',
+  'DISPUTED',
 ];
 
 /**
@@ -385,7 +387,7 @@ export class DispatchService {
         if (accepted.count !== 1) throw new ConflictException('این پیشنهاد دیگر قابل پذیرش نیست.');
         const updated = await db.serviceOrder.updateMany({
           where: { id: offer.orderId, state: fromState },
-          data: { state: toState, technicianId: actor.id },
+          data: { state: toState, technicianId: actor.id, assignedAt: now },
         });
         if (updated.count !== 1) throw new ConflictException('این سفارش دیگر قابل پذیرش نیست.');
 
@@ -428,6 +430,43 @@ export class DispatchService {
       this.logger.warn('Assignment notification failed.');
     }
     return { orderId: offer.orderId, state: toState, offerId };
+  }
+
+  async requeueTimedOutAssignments(): Promise<void> {
+    const config = await this.prisma.platformConfig.findUnique({ where: { key: DISPATCH_OPERATIONS_KEY } });
+    const { assignedTimeoutMinutes } = dispatchOperationsPolicy(config?.value);
+    const deadline = new Date(Date.now() - assignedTimeoutMinutes * 60_000);
+    const expired = await this.prisma.serviceOrder.findMany({
+      where: { state: 'EXPERT_ASSIGNED', OR: [{ assignedAt: { lte: deadline } }, { assignedAt: null, updatedAt: { lte: deadline } }] },
+      orderBy: { assignedAt: { sort: 'asc', nulls: 'first' } }, take: 100,
+      select: { id: true, orderNumber: true, customerId: true, assignedAt: true, updatedAt: true, technicianId: true, branch: { select: { adminId: true } } },
+    });
+    for (const order of expired) {
+      const requeued = await this.prisma.$transaction(async (db) => {
+        assertValidTransition('EXPERT_ASSIGNED', 'BRANCH_QUEUE');
+        const changed = await db.serviceOrder.updateMany({
+          where: { id: order.id, state: 'EXPERT_ASSIGNED', technicianId: order.technicianId, assignedAt: order.assignedAt,
+            ...(order.assignedAt === null ? { updatedAt: order.updatedAt } : {}) },
+          data: { state: 'BRANCH_QUEUE', technicianId: null, assignedAt: null },
+        });
+        if (changed.count !== 1) return false;
+        await db.orderStateTransition.create({ data: {
+          orderId: order.id, fromState: 'EXPERT_ASSIGNED', toState: 'BRANCH_QUEUE', reason: 'مهلت شروع حرکت تکنسین پایان یافت.',
+          metadata: { code: 'ASSIGNMENT_SLA_EXPIRED', assignedTimeoutMinutes, technicianUserId: order.technicianId,
+            assignedAt: (order.assignedAt ?? order.updatedAt).toISOString() },
+        } });
+        return true;
+      });
+      if (!requeued) continue;
+      if (order.technicianId) this.realtimeService.removeUserFromOrder(order.technicianId, order.id);
+      const recipients = [order.customerId, ...(order.branch?.adminId ? [order.branch.adminId] : [])];
+      for (const userId of recipients) {
+        await this.notificationsService.send({ userId, type: 'ORDER_STATUS_CHANGED',
+          titleFa: 'سفارش در صف شعبه', bodyFa: `سفارش ${order.orderNumber} پس از پایان مهلت حرکت تکنسین به صف شعبه بازگشت.`,
+          data: { orderId: order.id, state: 'BRANCH_QUEUE', code: 'ASSIGNMENT_SLA_EXPIRED' },
+        }).catch(() => this.logger.warn('Assignment timeout notification failed.'));
+      }
+    }
   }
 
   async declineOffer(actor: AuthenticatedUser, offerId: string) {
@@ -543,11 +582,12 @@ export class DispatchService {
   }
 
   private async resolveCitySlug(branchId: string | null): Promise<string> {
-    if (!branchId) return 'mashhad';
+    if (!branchId) throw new BadRequestException('برای اعزام باید به یک شعبه اختصاص داشته باشید.');
     const branch = await this.prisma.branch.findUnique({
       where: { id: branchId },
       include: { city: { select: { slug: true } } },
     });
-    return branch?.city?.slug ?? 'mashhad';
+    if (!branch?.city?.slug) throw new BadRequestException('شهر شعبه برای اعزام یافت نشد.');
+    return branch.city.slug;
   }
 }
